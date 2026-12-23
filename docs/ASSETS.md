@@ -4,11 +4,11 @@
 
 | id | 종류 | 지금 방법 | 상태 | 교체 예정 |
 |---|---|---|---|---|
-| car_hero | 3D 모델 | 단면을 이어 붙인 곡면 차체, 단층선 모양 램프 (`src/carModel.js`, 독자 디자인, 로고·글자 없음) | 완료 (코드) | - |
-| building | 3D + 무늬 | 석조·벽돌 외벽, 창틀, 아치형 상가를 셰이더로 그림 (`src/world.js`) | 완료 (코드) | - |
-| street_lamp, street_tree | 3D | 기둥 + 등, 가로수 (`src/world.js`, `src/props.js`) | 완료 (코드) | - |
-| sign_vertical | 3D | 빛나는 상자 (글자 없음) | 완료 (코드) | - |
-| road_wet | 무늬 | 셰이더 + 코드 생성 노이즈, 노란 중앙선, 갈라진 무늬 (`src/road.js`) | 완료 (코드) | - |
+| car_hero ×4 (단층·암반·여진·해일) | 3D 모델 | 단면을 이어 붙인 곡면 차체, 차마다 다른 램프·흡입구·날개 (`src/carModel.js`, 치수는 `src/carShapes.js`, 독자 디자인, 로고·글자 없음) | 완료 (코드) | - |
+| building | 3D + 무늬 | 상자를 겹친 처마·돌출창·차양 + 안으로 파여 보이는 창과 아치 상가 (`src/buildings.js`) | 완료 (코드) | - |
+| street_lamp, street_tree, signal, hydrant, broken_slab | 3D | 두 갈래 가로등, 가로수, 신호등, 길 이름판, 소화전, 깨진 보도판 (`src/street.js`, `src/props.js`) | 완료 (코드) | - |
+| sign_vertical, sign_shop | 3D | 흔한 업종 이름만 쓴 간판 (실제 상호 아님, 글자는 기기 글꼴로 그림) | 완료 (코드) | - |
+| road_wet | 무늬 | 셰이더 + 코드 생성 노이즈, 횡단보도·맨홀·보수 자국, 조각난 판 무늬 (`src/road.js`) | 완료 (코드) | - |
 | sky_sunset | 배경 | 셰이더 계산식 (`src/shared.js`) | 완료 (코드) | - |
 | spray | 입자 | 점 입자 (`src/spray.js`) | 완료 (코드) | - |
 | traffic_car | 3D | 세단·승합차 (`src/trafficModel.js`, 특정 차종을 닮지 않은 일반 형태) | 완료 (코드) | - |

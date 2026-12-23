@@ -4,7 +4,7 @@ import { mulberry32 } from './shared.js';
 import { propMaterial, emitMaterial } from './materials.js';
 import { mergeGeometries } from './mergeGeo.js';
 import { chunk, signTexture, treeGeometry } from './props.js';
-import { CHUNKS } from './buildings.js';
+import { CHUNKS, drawnCount } from './buildings.js';
 
 export function createStreet({ scene, track, shared, ranges, crackedM }) {
   const L = track.loopLengthM;
@@ -12,7 +12,8 @@ export function createStreet({ scene, track, shared, ranges, crackedM }) {
   const dummy = new THREE.Object3D();
   const inCross = (d, pad = 0) => track.crossingsM.some(([a, b]) => ((d % L) + L) % L > a - pad && ((d % L) + L) % L < b + pad);
   // spots: [x, 구간 안 거리, y, 회전, 크기][] → 네 구간에 복사
-  const instanced = (geo, mat, spots) => {
+  const all = [];
+  const instanced = (geo, mat, spots, [from, to] = [-1e9, ranges.cityEnd]) => {
     const m = new THREE.InstancedMesh(geo, mat, spots.length * CHUNKS.length);
     let n = 0;
     for (const c of CHUNKS) {
@@ -26,7 +27,7 @@ export function createStreet({ scene, track, shared, ranges, crackedM }) {
     }
     m.frustumCulled = false;
     scene.add(m);
-    return m;
+    all.push({ m, from, to });
   };
   const city = { show: [-1e9, ranges.cityEnd - 20], hide: [ranges.gap[0] - 6, ranges.gap[1] + 6] };
 
@@ -41,16 +42,16 @@ export function createStreet({ scene, track, shared, ranges, crackedM }) {
     for (const s of [-1, 1]) lampSpots.push([s * lampX, d]);
   }
   const pole = mergeGeometries([
-    new THREE.CylinderGeometry(0.06, 0.09, H - 0.5, 8).translate(0, (H - 0.5) / 2 + 0.3, 0),
-    new THREE.CylinderGeometry(0.13, 0.2, 0.9, 8).translate(0, 0.45, 0),
-    new THREE.CylinderGeometry(0.1, 0.1, 0.12, 8).translate(0, H - 0.9, 0),
+    new THREE.CylinderGeometry(0.06, 0.09, H - 0.5, 6, 1, true).translate(0, (H - 0.5) / 2 + 0.3, 0),
+    new THREE.CylinderGeometry(0.13, 0.2, 0.9, 6).translate(0, 0.45, 0),
+    new THREE.CylinderGeometry(0.1, 0.1, 0.12, 6).translate(0, H - 0.9, 0),
     new THREE.BoxGeometry(1.05, 0.06, 0.06).translate(0, H - 0.42, 0),
-    new THREE.CylinderGeometry(0.09, 0.05, 0.16, 8).translate(0.5, H - 0.36, 0),
-    new THREE.CylinderGeometry(0.09, 0.05, 0.16, 8).translate(-0.5, H - 0.36, 0),
+    new THREE.CylinderGeometry(0.09, 0.05, 0.16, 6, 1, true).translate(0.5, H - 0.36, 0),
+    new THREE.CylinderGeometry(0.09, 0.05, 0.16, 6, 1, true).translate(-0.5, H - 0.36, 0),
   ]);
-  instanced(pole, propMaterial(shared, 0x23241f, 0.3, lampRange), lampSpots);
-  const globe = mergeGeometries([-0.5, 0.5].map((x) => new THREE.SphereGeometry(0.21, 10, 8).translate(x, H - 0.1, 0)));
-  instanced(globe, emitMaterial(shared, new THREE.Color(2.1, 1.85, 1.4), lampRange), lampSpots);
+  instanced(pole, propMaterial(shared, 0x23241f, 0.3, lampRange), lampSpots, [-1e9, ranges.tunnelStart]);
+  const globe = mergeGeometries([-0.5, 0.5].map((x) => new THREE.SphereGeometry(0.21, 8, 5).translate(x, H - 0.1, 0)));
+  instanced(globe, emitMaterial(shared, new THREE.Color(2.1, 1.85, 1.4), lampRange), lampSpots, [-1e9, ranges.tunnelStart]);
 
   // ── 사거리: 신호등 기둥과 길 이름판
   const signalGeo = [];
@@ -105,8 +106,17 @@ export function createStreet({ scene, track, shared, ranges, crackedM }) {
       if (inCross(d, 3)) continue;
       for (const s of [-1, 1]) if (rnd() < 0.8) spots.push([s * (roadHalf + 2.6 + rnd() * 1.6), d + rnd() * 5, 0.25 + rnd() * 0.35, rnd() * 6, 0.7 + rnd() * 0.6, (rnd() - 0.5) * 0.9, (rnd() - 0.5) * 0.9]);
     }
-    instanced(g, propMaterial(shared, [0x4a463e, 0x6e675a, 0x3a3833][k], 0.45, { ...broken, grain: 3, grainAmount: 0.6 }), spots);
+    instanced(g, propMaterial(shared, [0x4a463e, 0x6e675a, 0x3a3833][k], 0.45, { ...broken, grain: 3, grainAmount: 0.6 }), spots, crackedM);
   });
 
-  return { lampX };
+  return {
+    lampX,
+    // 보일 수 있는 거리 범위 밖이면 통째로 끈다 (앞으로 900m, 뒤로 300m까지 보인다)
+    update(distance, behind) {
+      for (const { m, from, to } of all) {
+        m.visible = distance > from - 900 && distance < to + (behind ? 300 : 30);
+        m.count = drawnCount(m, behind);
+      }
+    },
+  };
 }

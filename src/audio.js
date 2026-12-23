@@ -204,7 +204,7 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
       const slow = timeScale < 1;
       const ground = car.airborne ? 0 : 1;
       const e = cfg.engine;
-      const rate = Math.max(0.2, (engine.rpm / e.loopRpm) * e.pitch * (slow ? cfg.slowmo.engineRate : 1));
+      const rate = Math.max(0.2, (engine.rpm / e.loopRpm) * e.pitch * game.car.cfg.sound.pitch * (slow ? cfg.slowmo.engineRate : 1));
       const quiet = game.phase === 'finished' ? 0.4 : 1;
       const v = e.volume * alive * quiet * (0.4 + 0.6 * engine.load);
       smooth(nodes.low.src.playbackRate, rate, 0.02);

@@ -1,7 +1,9 @@
 {
-  "_comment": "차·속도 수치. 기획서 5장 기준. 숫자만 바꾸면 조작감이 바뀐다.",
+  "_comment": "차·속도 수치. 기획서 5장 기준 (기본 차). 다른 차는 cars.json에서 다른 값만 덮어쓴다. 숫자만 바꾸면 조작감이 바뀐다.",
   "size": { "lengthM": 4.6, "widthM": 2.0, "heightM": 1.16 },
   "look": { "paint": "#ffb70a", "rim": "#b9bcc2", "caliper": "#d8431f" },
+  "body": { "damageMult": 1.0 },
+  "sound": { "pitch": 1.0 },
   "speed": {
     "zeroToHundredSec": 3.0,
     "topSpeedKmh": 290,

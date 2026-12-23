@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { createGame, createBot } from './game.js';
 import { createCarModel } from './carModel.js';
+import { buildCarConfig, carStats } from './cars.js';
 import { createWorld } from './world.js';
 import { createRoad } from './road.js';
 import { createCourseView } from './courseView.js';
@@ -25,6 +26,7 @@ const STEP = 1 / 120; // 물리 계산 간격 (화면 주사율과 무관하게 
 const STORE_KEY = 'faultline.quality';
 const BEST_KEY = 'faultline.best';
 const SOUND_KEY = 'faultline.sound';
+const CAR_KEY = 'faultline.car';
 const statusEl = document.getElementById('start-status');
 const startBtn = document.getElementById('btn-start');
 
@@ -52,7 +54,8 @@ const store = {
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [carCfg, track, quality, courseCfg, controls, vfxCfg, audioCfg] = await Promise.all(['car', 'track', 'quality', 'course', 'controls', 'vfx', 'audio'].map(loadJson));
+  const [baseCar, carList, track, quality, courseCfg, controls, vfxCfg, audioCfg] = await Promise.all(['car', 'cars', 'track', 'quality', 'course', 'controls', 'vfx', 'audio'].map(loadJson));
+  const carCfgs = carList.cars.map((entry) => buildCarConfig(baseCar, entry));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const params = new URLSearchParams(location.search);
@@ -60,7 +63,8 @@ async function boot() {
   if (!quality.levels[qualityName]) qualityName = quality.default.desktop;
 
   // ── 규칙 (화면과 무관)
-  const game = createGame({ carCfg, track, courseCfg });
+  let carIndex = Math.max(0, carList.cars.findIndex((c) => c.id === (params.get('car') || store.get(CAR_KEY) || carList.default)));
+  const game = createGame({ carCfg: carCfgs[carIndex], track, courseCfg });
   const car = game.car;
   const course = game.course;
   const bot = createBot(game, track);
@@ -98,8 +102,19 @@ async function boot() {
     return r ? r.angle * leanAt(r, car.distance) : 0;
   };
 
-  const model = createCarModel(carCfg);
-  scene.add(model.root);
+  // 차 모델은 처음 고를 때 만들고, 다시 고르면 만들어 둔 것을 쓴다
+  const models = new Map();
+  let model;
+  function showModel(i) {
+    if (model) model.root.visible = false;
+    if (!models.has(i)) {
+      models.set(i, createCarModel(carCfgs[i]));
+      scene.add(models.get(i).root);
+    }
+    model = models.get(i);
+    model.root.visible = true;
+  }
+  showModel(carIndex);
   const maxSpray = Math.max(...Object.values(quality.levels).map((l) => l.sprayMax));
   const spray = createSpray(scene, maxSpray, shared);
   const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
@@ -178,7 +193,8 @@ async function boot() {
   const bestEl = document.getElementById('best-record');
   function showBest() {
     bestEl.hidden = !best;
-    if (best) bestEl.textContent = `최고 기록 ${fmtTime(best.time)} · ${'★'.repeat(best.stars)}`;
+    const name = best && carList.cars.find((c) => c.id === best.car)?.name;
+    if (best) bestEl.textContent = `최고 기록 ${fmtTime(best.time)} · ${'★'.repeat(best.stars)}${name ? ` · ${name}` : ''}`;
   }
   showBest();
 
@@ -213,6 +229,39 @@ async function boot() {
     topKmh = 0;
     resetView();
   }
+  // ── 차 고르기
+  const $ = (id) => document.getElementById(id);
+  const statTable = carStats(carCfgs);
+  $('car-stats').innerHTML = statTable[0].map(([label]) => `<dt>${label}</dt><dd><i></i></dd>`).join('');
+  function pickCar(i) {
+    carIndex = (i + carCfgs.length) % carCfgs.length;
+    const entry = carList.cars[carIndex];
+    store.set(CAR_KEY, entry.id);
+    car.setConfig(carCfgs[carIndex]);
+    engine.reset();
+    showModel(carIndex);
+    $('car-count').textContent = `차 ${carIndex + 1} / ${carCfgs.length}`;
+    $('car-name').textContent = entry.name;
+    $('car-english').textContent = entry.english;
+    $('car-desc').textContent = entry.desc;
+    [...$('car-stats').querySelectorAll('i')].forEach((el, k) => (el.style.transform = `scaleX(${statTable[carIndex][k][1]})`));
+  }
+  const garagePanel = document.querySelector('.garage-panel');
+  const stepCar = (n) => {
+    pickCar(carIndex + n);
+    audio.click();
+  };
+  $('car-prev').addEventListener('click', () => stepCar(-1));
+  $('car-next').addEventListener('click', () => stepCar(1));
+  function openGarage() {
+    started = false;
+    game.ready();
+    resetView();
+    hud.hide();
+    hud.setCine('');
+    $('start').hidden = false;
+  }
+  $('btn-garage').addEventListener('click', openGarage);
   function continueRun() {
     if (!game.canContinue) return;
     game.continueFromCheckpoint();
@@ -235,7 +284,7 @@ async function boot() {
       let record = '';
       if (game.continued) record = '이어 하기로 도착해 기록은 남지 않습니다.';
       else if (!best || game.time < best.time) {
-        best = { time: game.time, stars: game.stars };
+        best = { time: game.time, stars: game.stars, car: car.cfg.id };
         store.set(BEST_KEY, JSON.stringify(best));
         record = '새 최고 기록!';
         showBest();
@@ -272,6 +321,15 @@ async function boot() {
   document.getElementById('btn-retry').addEventListener('click', restart);
   document.getElementById('btn-continue').addEventListener('click', continueRun);
   addEventListener('keydown', (e) => {
+    if (!$('start').hidden) {
+      if (e.code === 'ArrowLeft') stepCar(-1);
+      else if (e.code === 'ArrowRight') stepCar(1);
+      else if (e.code === 'Enter' && !startBtn.disabled && !e.repeat) {
+        e.preventDefault(); // 화살표 버튼에 초점이 있어도 시작한다
+        startBtn.click();
+      }
+      return;
+    }
     if (e.code !== 'Enter' || !hud.resultVisible) return;
     if (game.canContinue) continueRun();
     else restart();
@@ -326,7 +384,7 @@ async function boot() {
         shards.burst({ x: e.x, z: -(e.d - base), halfW: o.halfW, halfL: o.halfL, color: view.shardColor(o), carX: e.carX, speed: e.speed, big: o.cls === 'big' });
         combo++;
         hud.toast(combo > 1 ? `파괴! ×${combo}` : '파괴!', 'good');
-      } else if (e.type === 'nearMiss') hud.toast(`아슬아슬! 부스터 +${carCfg.boost.nearMissChargePct}%`, 'good');
+      } else if (e.type === 'nearMiss') hud.toast(`아슬아슬! 부스터 +${car.cfg.boost.nearMissChargePct}%`, 'good');
       else if (e.type === 'blastWarn' && !game.invincible) hud.toast(`폭발 예고! ${blastAdvice(e.obstacle)}`, 'bad', 1.1);
       else if (e.type === 'takeoff' && !director.clears(car.speed)) hud.toast('속도 부족!', 'bad', 1.0);
       else if (e.type === 'land') hud.toast(`착지 · ${Math.round(e.distance)}m`, 'good');
@@ -347,10 +405,8 @@ async function boot() {
 
   // ── 게임 루프
   const wheels = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, amount: 1, push: 0 }));
-  const offsets = [...model.rearWheelOffsets, ...model.frontWheelOffsets];
   const carPos = new THREE.Vector3();
   const aheadPos = new THREE.Vector3();
-  const hiddenInReflection = [spray.points, model.shadow, world.followers];
   let last = performance.now();
   let acc = 0;
   let time = 0;
@@ -415,11 +471,12 @@ async function boot() {
     chase.update(dt, car, carZ, time, danger);
     const shot = director.shot;
     if (shot) cine.apply(shot, car, carZ);
+    else if (!started) cine.garage(0.62 + Math.sin(time * 0.22) * 0.95, car, carZ, (garagePanel.offsetWidth + 18) / innerWidth);
     hud.setCine(shot ? shot.name : '');
-    world.follow(carZ, d);
+    world.follow(carZ, d, !!shot || !started);
     world.updateLeans(base, leanOf);
     road.follow(car.x, carZ, car.braking ? 1 : 0);
-    view.update(base, time, track.viewDistanceM, wallAdvance, !!shot);
+    view.update(base, time, track.viewDistanceM, wallAdvance, !!shot || !started);
 
     // 물보라: 뒷바퀴가 주로, 드리프트 때는 미끄러지는 반대쪽으로 더 튄다 (공중에서는 없음)
     const th = -car.yaw;
@@ -427,7 +484,7 @@ async function boot() {
     const sin = Math.sin(th);
     const wet = car.airborne || car.y < -0.01 ? 0 : 1;
     for (let i = 0; i < 4; i++) {
-      const [ox, oz] = offsets[i];
+      const [ox, oz] = i < 2 ? model.rearWheelOffsets[i] : model.frontWheelOffsets[i - 2];
       wheels[i].x = car.x + ox * cos + oz * sin;
       wheels[i].z = carZ - ox * sin + oz * cos;
       wheels[i].amount = wet * (i < 2 ? 1 : 0.3) * (car.drifting ? 1.6 : 1);
@@ -435,10 +492,10 @@ async function boot() {
     }
     spray.update(dt, wheels, car.speed, car.lateralVel);
 
-    road.renderReflection(renderer, scene, camera, hiddenInReflection);
+    road.renderReflection(renderer, scene, camera, [spray.points, model.shadow, world.followers]);
     carPos.set(car.x, 0.6 + Math.max(car.y, -6), carZ);
     // 화면이 빨려 들어가는 점: 평소엔 길 앞, 연출 카메라일 때는 차
-    if (shot) aheadPos.copy(carPos);
+    if (shot || !started) aheadPos.copy(carPos);
     else aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
     post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
 
@@ -446,14 +503,15 @@ async function boot() {
     hud.setRpm(engine.ratio);
     hud.setAir(car.airborne && car.y > 0 ? d - course.jump.lip : null);
     minimap.update(dt);
-    hud.update(dt, car, carCfg.boost.minActivatePct, game, rawDt);
+    hud.update(dt, car, car.cfg.boost.minActivatePct, game, rawDt);
     frameCount++;
   }
 
+  pickCar(carIndex);
   chase.snap(car);
   requestAnimationFrame(frame);
 
-  statusEl.textContent = '무너지는 도시를 따돌리고 4.2km 앞 터널로 탈출하세요. 차는 스스로 달립니다.';
+  statusEl.textContent = '무너지는 도시를 따돌리고 4.2km 앞 터널로 탈출하세요.';
   startBtn.disabled = false;
   setTimeout(() => audio.prepare(), 300);
 
@@ -477,6 +535,10 @@ async function boot() {
     },
     setBot(on) {
       botOn = on;
+    },
+    pickCar,
+    get carId() {
+      return car.cfg.id;
     },
     setTimeScale(x) {
       timeScale = x;

@@ -54,6 +54,10 @@ export function createHud({ course } = {}) {
   }
 
   const hud = {
+    hide() {
+      document.getElementById('hud').hidden = true;
+      document.getElementById('touch').hidden = true;
+    },
     show(showTouch) {
       el.hud.hidden = false;
       el.touch.hidden = !showTouch;

@@ -50,6 +50,12 @@ export function createGame({ carCfg, track, courseCfg }) {
       return Math.max(0, Math.min(1, 1 - game.gap / cc.dangerGapM));
     },
 
+    // 차 고르는 화면으로: 출발선에 세워 둔다
+    ready() {
+      game.start();
+      game.phase = 'ready';
+      game.events = [];
+    },
     start() {
       car.reset();
       course.reset();
@@ -88,12 +94,13 @@ export function createGame({ carCfg, track, courseCfg }) {
       if (cls === 'big' && overlapW < courseCfg.collision.headOnOverlapM) cls = 'small';
       const c = courseCfg.collision[cls];
       car.speed *= 1 - c.speedLossPct / 100;
-      game.durability = Math.max(0, game.durability - c.damage);
+      const damage = Math.round(c.damage * car.cfg.body.damageMult); // 차마다 튼튼함이 다르다
+      game.durability = Math.max(0, game.durability - damage);
       o.hit = true;
       car.impact = 1;
       game.invulnerable = courseCfg.collision.invulnerableSec;
       game.stats.hits++;
-      game.events.push({ type: 'hit', cls, damage: c.damage, obstacle: o });
+      game.events.push({ type: 'hit', cls, damage, obstacle: o });
       if (game.durability <= 0) game.fail('wrecked');
     },
 
@@ -253,7 +260,7 @@ export function createGame({ carCfg, track, courseCfg }) {
           o.passed = true;
           const eligible = !o.hit && o.type !== 'blast' && o.type !== 'crack' && !(o.type === 'falling' && o.state === 'idle');
           if (eligible && !car.airborne && overlapW <= courseCfg.collision.hitMarginM && -overlapW <= nm.maxGapM && car.speedKmh >= nm.minSpeedKmh) {
-            car.boostPct = Math.min(100, car.boostPct + carCfg.boost.nearMissChargePct);
+            car.boostPct = Math.min(100, car.boostPct + car.cfg.boost.nearMissChargePct);
             game.stats.nearMisses++;
             game.events.push({ type: 'nearMiss', obstacle: o });
           }
@@ -292,7 +299,6 @@ export function createGame({ carCfg, track, courseCfg }) {
 export function createBot(game, track, { reactionM = 0, useBoost = true } = {}) {
   const cfg = game.course.cfg;
   const car = game.car;
-  const st = car.cfg.steering;
   const carHalfW = car.cfg.size.widthM / 2;
   const carHalfL = car.cfg.size.lengthM / 2;
   const lanes = track.lanes;
@@ -300,6 +306,7 @@ export function createBot(game, track, { reactionM = 0, useBoost = true } = {}) 
   let boostHeld = false;
 
   return function read() {
+    const st = car.cfg.steering;
     const v = Math.max(car.speed, 20);
     const horizon = Math.max(90, v * 2.6) - reactionM;
 

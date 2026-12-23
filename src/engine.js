@@ -1,6 +1,8 @@
 // 엔진 회전수: 속도와 기어에서 계산한다. 소리와 계기판이 같이 쓴다. three.js·브라우저 없음 → node 테스트.
 export function createEngine(car, cfg) {
-  const tops = [...car.cfg.gearUpperKmh, car.cfg.boost.topSpeedKmh * 1.04]; // 단마다 최고 속도
+  let tops; // 단마다 최고 속도
+  const readCar = () => (tops = [...car.cfg.gearUpperKmh, car.cfg.boost.topSpeedKmh * 1.04]);
+  readCar();
   const { idleRpm, redlineRpm } = cfg;
   let gear = 1;
   let rpm = idleRpm;
@@ -24,6 +26,7 @@ export function createEngine(car, cfg) {
       return shiftT > 0;
     },
     reset() {
+      readCar(); // 차를 바꿨을 수 있다
       gear = car.gear;
       rpm = target();
       shiftT = 0;

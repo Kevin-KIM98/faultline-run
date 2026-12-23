@@ -95,36 +95,47 @@
         <div class="result-buttons">
           <button id="btn-continue" type="button" class="start-btn" hidden>이어 하기</button>
           <button id="btn-retry" type="button" class="start-btn">다시 하기</button>
+          <button id="btn-garage" type="button" class="start-btn ghost">차 바꾸기</button>
         </div>
         <p class="hint" id="result-hint"></p>
       </div>
     </div>
 
-    <!-- 시작 화면 -->
-    <div id="start" class="overlay">
-      <div class="panel">
-        <p class="kicker">M4 시험판 · 코스 처음부터 끝까지</p>
+    <!-- 시작 화면: 왼쪽은 세워 둔 차, 오른쪽은 고르기 -->
+    <div id="start" class="overlay garage">
+      <div class="garage-title">
+        <p class="kicker">M4 시험판</p>
         <h1>FAULTLINE RUN</h1>
         <p class="lead" id="start-status">불러오는 중…</p>
-        <div class="controls controls-pc">
-          <span><kbd>←</kbd><kbd>→</kbd> 또는 마우스 끌기 조향</span>
-          <span><kbd>↓</kbd> / <kbd>Space</kbd> 브레이크 · 드리프트</span>
-          <span><kbd>Shift</kbd> 부스터 (켜진 동안 무적)</span>
-          <span><kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질 · <kbd>M</kbd> 소리</span>
-        </div>
-        <div class="controls controls-touch">
-          <span><b>화면을 누른 채 좌우로</b> 움직여 조향</span>
-          <span>오른쪽 아래 <b>브레이크</b> (조향과 함께 누르면 드리프트)</span>
-          <span>오른쪽 위 <b>부스터</b> (켜진 동안 무적)</span>
-        </div>
+      </div>
+      <button id="car-prev" type="button" class="car-arrow car-prev" aria-label="이전 차">◀</button>
+      <button id="car-next" type="button" class="car-arrow car-next" aria-label="다음 차">▶</button>
+      <div class="panel garage-panel">
+        <p class="car-count" id="car-count"></p>
+        <h2 class="car-name"><span id="car-name">-</span> <small id="car-english"></small></h2>
+        <p class="car-desc" id="car-desc"></p>
+        <dl class="car-stats" id="car-stats"></dl>
+        <button id="btn-start" type="button" class="start-btn" disabled>시작</button>
         <p class="best" id="best-record" hidden></p>
-        <div class="quality-pick" role="group" aria-label="화질">
+        <div class="quality-pick" role="group" aria-label="화질과 소리">
           <span>화질</span>
           <button type="button" class="seg" data-quality="high">높음</button>
           <button type="button" class="seg" data-quality="low">낮음</button>
           <button type="button" class="seg" data-sound>소리 <b>켬</b></button>
         </div>
-        <button id="btn-start" type="button" class="start-btn" disabled>시작</button>
+      </div>
+      <div class="garage-help">
+        <div class="controls controls-pc">
+          <span><kbd>←</kbd><kbd>→</kbd> 조향 (마우스 끌기도 가능)</span>
+          <span><kbd>↓</kbd> / <kbd>Space</kbd> 브레이크·드리프트</span>
+          <span><kbd>Shift</kbd> 부스터 (무적)</span>
+          <span><kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질 · <kbd>M</kbd> 소리</span>
+        </div>
+        <div class="controls controls-touch">
+          <span><b>화면을 누른 채 좌우로</b> 조향</span>
+          <span><b>브레이크</b> + 조향 = 드리프트</span>
+          <span><b>부스터</b> 켜진 동안 무적</span>
+        </div>
       </div>
     </div>
 

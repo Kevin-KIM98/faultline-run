@@ -8,6 +8,17 @@ export function createCineCamera(camera, cfg) {
     camera.updateProjectionMatrix();
   };
   return {
+    // 차 고르는 화면: 세워 둔 차 둘레를 천천히 돈다. 오른쪽 고르기 판(화면 폭의 panel 비율)을 뺀 자리 가운데에 차를 둔다
+    garage(angle, car, carZ, panel) {
+      const dist = 7.4 * Math.max(1, 1.25 / ((1 - panel) * camera.aspect));
+      camera.position.set(car.x + Math.sin(angle) * dist, 1.75, carZ - Math.cos(angle) * dist);
+      // 카메라의 오른쪽을 바라보게 해서 차를 왼쪽으로 민다
+      const push = (panel / 2) * 2 * dist * Math.tan((18 * Math.PI) / 180) * camera.aspect;
+      look.set(car.x - Math.cos(angle) * push, 0.62, carZ - Math.sin(angle) * push);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(look);
+      setFov(36);
+    },
     apply(shot, car, carZ) {
       if (shot.name === 'jump') {
         const c = cfg.jump;

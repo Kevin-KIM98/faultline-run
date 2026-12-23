@@ -1,0 +1,54 @@
+{
+  "_comment": "고를 수 있는 차. 기본 수치는 car.json이고, 여기에는 달라지는 값만 적는다. 차체 크기(충돌 크기)는 모두 같다. 모양은 src/carShapes.js.",
+  "default": "fault",
+  "cars": [
+    {
+      "id": "fault",
+      "name": "단층",
+      "english": "FAULT",
+      "desc": "모든 면이 고른 하이퍼카. 처음이라면 이 차부터.",
+      "tune": {}
+    },
+    {
+      "id": "bedrock",
+      "name": "암반",
+      "english": "BEDROCK",
+      "desc": "보닛이 긴 그랜드 투어러. 느긋하지만 부딪혀도 잘 버틴다.",
+      "tune": {
+        "look": { "paint": "#8e1218", "rim": "#8d8f94", "caliper": "#c9a227" },
+        "speed": { "zeroToHundredSec": 3.05, "topSpeedKmh": 282 },
+        "steering": { "maxLateralSpeedHighMs": 12.2, "bodyRollDeg": 4.5 },
+        "boost": { "topSpeedKmh": 314 },
+        "body": { "damageMult": 0.65 },
+        "sound": { "pitch": 0.84 }
+      }
+    },
+    {
+      "id": "aftershock",
+      "name": "여진",
+      "english": "AFTERSHOCK",
+      "desc": "큰 날개를 단 경량 트랙카. 가볍고 민첩하지만 충격에 조금 약하다.",
+      "tune": {
+        "look": { "paint": "#e9e7e0", "stripe": "#ff5416", "rim": "#26272a", "caliper": "#ff5416" },
+        "speed": { "zeroToHundredSec": 2.6, "topSpeedKmh": 286 },
+        "steering": { "maxLateralSpeedHighMs": 13.4, "grip": 10, "bodyRollDeg": 2.2 },
+        "body": { "damageMult": 1.05 },
+        "sound": { "pitch": 1.14 }
+      }
+    },
+    {
+      "id": "surge",
+      "name": "해일",
+      "english": "SURGE",
+      "desc": "꼬리가 긴 유선형. 가장 빠르고 부스터가 길지만 방향 전환이 느리다.",
+      "tune": {
+        "look": { "paint": "#1450a8", "rim": "#c7ccd4", "caliper": "#1c1d20" },
+        "speed": { "zeroToHundredSec": 3.05, "topSpeedKmh": 300 },
+        "steering": { "maxLateralSpeedHighMs": 11.8, "grip": 8.4 },
+        "boost": { "topSpeedKmh": 330, "durationSec": 3.5 },
+        "body": { "damageMult": 1.0 },
+        "sound": { "pitch": 0.96 }
+      }
+    }
+  ]
+}

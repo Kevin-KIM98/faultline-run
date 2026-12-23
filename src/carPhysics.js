@@ -22,19 +22,27 @@ export function solveBaseAccel(cfg) {
   return t / cfg.speed.zeroToHundredSec;
 }
 
-export function createCar(cfg, track) {
+export function createCar(firstCfg, track) {
+  let cfg = firstCfg;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
   const xMax = roadHalf - cfg.size.widthM / 2 - track.wallMarginM;
-  const vTop = cfg.speed.topSpeedKmh * KMH;
-  const vBoost = cfg.boost.topSpeedKmh * KMH;
-  const a0 = solveBaseAccel(cfg);
 
   const car = {
-    cfg,
     xMax,
-    vTop,
-    vBoost,
-    a0,
+    vTop: 0,
+    vBoost: 0,
+    a0: 0,
+    get cfg() {
+      return cfg;
+    },
+    // 차를 바꾼다 (달리는 중에는 부르지 않는다). 차체 크기는 모든 차가 같다
+    setConfig(next) {
+      cfg = next;
+      car.vTop = cfg.speed.topSpeedKmh * KMH;
+      car.vBoost = cfg.boost.topSpeedKmh * KMH;
+      car.a0 = solveBaseAccel(cfg);
+      car.reset();
+    },
     // 상태
     speed: 0,
     x: 0,
@@ -172,5 +180,6 @@ export function createCar(cfg, track) {
       if (car.speed > car.maxSpeed) car.maxSpeed = car.speed;
     },
   };
+  car.setConfig(cfg);
   return car;
 }

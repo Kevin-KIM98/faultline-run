@@ -427,6 +427,82 @@ const scenarios = {
     }
   },
 
+  // 차 고르기: 버튼·키로 고르고, 저장되고, 실제 주행과 기록에 반영된다 (PC)
+  async pcCars() {
+    const { context, page } = await open('PC 차', PC, '?q=low');
+    const id = () => page.evaluate(() => window.__game.carId);
+    check('차: 처음에는 기본 차', (await id()) === 'fault', await page.textContent('#car-name'));
+    await page.click('#car-next');
+    check('차: ▶ 버튼으로 다음 차', (await id()) === 'bedrock' && (await page.textContent('#car-name')) === '암반');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    check('차: ← 키로 넘기면 끝에서 돌아간다', (await id()) === 'surge', await page.textContent('#car-count'));
+    await page.reload();
+    await page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled);
+    check('차: 다시 열어도 고른 차가 남아 있다', (await id()) === 'surge');
+    await frames(page, 2);
+    await page.keyboard.press('Enter');
+    await frames(page, 1);
+    check('차: Enter로 출발한다', (await state(page)).phase === 'running' && !(await page.isVisible('#start')));
+    await page.evaluate(() => (window.__game.setTimeScale(0), window.__game.setBot(true)));
+    await runUntil(page, 'car.speedKmh > 298');
+    check('차: 고른 차의 최고 속도로 달린다', (await state(page)).kmh > 298, `${(await state(page)).kmh.toFixed(0)}km/h`);
+    await runUntil(page, 'g.phase !== "running"');
+    await page.evaluate(() => window.__game.setTimeScale(1));
+    await waitResult(page);
+    const best = await page.evaluate(() => JSON.parse(localStorage.getItem('faultline.best')));
+    check('차: 최고 기록에 어떤 차인지 남는다', best?.car === 'surge', JSON.stringify(best));
+    await shot(page, 'pc-30-result-cars', { freeze: false });
+    await page.click('#btn-garage');
+    await frames(page, 2);
+    check('차: 결과 화면에서 차 바꾸기', (await page.isVisible('#start')) && !(await page.isVisible('#result')) && !(await page.isVisible('#hud')) && (await state(page)).phase === 'ready', await page.textContent('#best-record'));
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.click('#btn-start');
+    await frames(page, 1);
+    check('차: 바꾼 차로 다시 출발한다', (await id()) === 'aftershock' && (await state(page)).phase === 'running' && (await state(page)).distance < 100);
+    await context.close();
+  },
+  // 차 고르기: 폰 가로에서 버튼·글자가 겹치거나 잘리지 않는다
+  async phoneCars() {
+    const { context, page } = await open('폰 차', PHONE);
+    for (const [w, h] of [[844, 390], [667, 375], [932, 430]]) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.tap('#car-next');
+      await frames(page, 2);
+      const bad = await page.evaluate(() => {
+        const ids = ['.garage-title h1', '#start-status', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
+        const r = ids.map((q) => [q, document.querySelector(q).getBoundingClientRect()]);
+        const out = r.filter(([, a]) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight).map(([q]) => `${q} 화면 밖`);
+        for (let i = 0; i < r.length; i++) for (let k = i + 1; k < r.length; k++) {
+          const [a, b] = [r[i][1], r[k][1]];
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(`${ids[i]} × ${ids[k]}`);
+        }
+        const p = document.querySelector('.garage-panel');
+        if (p.scrollHeight > p.clientHeight + 1 || p.scrollWidth > p.clientWidth + 1) out.push('고르기 판 내용이 넘침');
+        return out;
+      });
+      check(`폰 차: ${w}×${h}에서 겹치거나 잘리지 않는다`, bad.length === 0, bad.join(', '));
+      await page.screenshot({ path: join(OUT, `phone-30-garage-${w}.png`) });
+    }
+    check('폰 차: 톡 눌러 넘긴다', (await page.evaluate(() => window.__game.carId)) === 'surge');
+    await page.tap('#btn-start');
+    await frames(page, 1);
+    check('폰 차: 고른 차로 출발한다', (await state(page)).phase === 'running');
+    // 버튼이 셋(이어 하기·다시 하기·차 바꾸기)인 실패 화면이 가장 작은 폰에도 들어간다
+    await page.setViewportSize({ width: 667, height: 375 });
+    await page.evaluate(() => (window.__game.setTimeScale(0), window.__game.setBot(true)));
+    await runUntil(page, 'car.distance > g.course.jump.lip + 200');
+    await page.evaluate(() => (window.__game.game.fail('wrecked'), window.__game.setTimeScale(1)));
+    await waitResult(page);
+    await frames(page, 2);
+    const cut = await page.evaluate(() => ['#btn-continue', '#btn-retry', '#btn-garage'].filter((q) => { const r = document.querySelector(q).getBoundingClientRect(); return !r.width || r.top < 0 || r.bottom > innerHeight; }));
+    await page.screenshot({ path: join(OUT, 'phone-31-fail-buttons.png') });
+    check('폰 차: 실패 화면의 버튼 세 개가 모두 보인다', cut.length === 0, cut.join(', '));
+    await context.close();
+  },
+
   // 실패 3가지와 이어 하기
   async failures() {
     const { context, page } = await open('실패', PC, '?q=low');

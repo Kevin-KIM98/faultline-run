@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { SKY_GLSL, FOG_GLSL, BEND_GLSL, mulberry32 } from './shared.js';
 import { rangeUniforms } from './materials.js';
 
-export const CHUNKS = [1, 0, -1, -2]; // 구간 번호 → z 오프셋 = 번호 × 300m (차는 늘 0번 구간 안)
+// 구간 번호 → z 오프셋 = 번호 × 300m (차는 늘 0번 구간 안). 차 뒤쪽(1번)을 맨 끝에 두어, 앞만 볼 때는 개수를 줄여 그리지 않는다
+export const CHUNKS = [0, -1, -2, 1];
+export const drawnCount = (mesh, behind) => (mesh.instanceMatrix.count / CHUNKS.length) * (behind ? CHUNKS.length : CHUNKS.length - 1);
 const FLOOR = 3.6; // 한 층 높이
 const BASE = 5.1; // 1층 상가 높이
 const KIND = { body: 0, trim: 1, bay: 2, awning: 3, blade: 4, fascia: 5, back: 6 };
@@ -324,7 +326,9 @@ export function planBlocks(track, roadHalf) {
         const h = BASE + floors * FLOOR + 0.9;
         const w = corner ? 48 : 18 + rnd() * 10; // 사거리 모퉁이는 옆길을 따라 길다
         const tints = PALETTE[style];
-        lots.push({ side: s, d: (cell + n / 2) * C, depth: n * C, w, h, x: s * (face + w / 2), style, seed: rnd(), tint: tints[Math.floor(rnd() * tints.length)], cell, cells: n, floors, corner });
+        // 300m를 넘어간 블록은 앞으로 당겨 제 구간에 넣는다. 그래야 뒤쪽 구간을 안 그려도 차 옆 건물이 사라지지 않는다
+        const at = cell + n / 2 >= L / C ? cell - Math.round(L / C) : cell;
+        lots.push({ side: s, d: (at + n / 2) * C, depth: n * C, w, h, x: s * (face + w / 2), style, seed: rnd(), tint: tints[Math.floor(rnd() * tints.length)], cell: at, cells: n, floors, corner });
         cell += n;
       }
     });

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { SKY_GLSL, mulberry32 } from './shared.js';
 import { propMaterial } from './materials.js';
-import { createBuildings } from './buildings.js';
+import { createBuildings, drawnCount } from './buildings.js';
 import { createStreet } from './street.js';
 
 const SKY_FRAG = /* glsl */ `
@@ -131,7 +131,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   followers.traverse((o) => (o.frustumCulled = false));
 
   const buildings = createBuildings({ scene, track, shared, noiseTex, randTex, ranges });
-  createStreet({ scene, track, shared, ranges, crackedM });
+  const street = createStreet({ scene, track, shared, ranges, crackedM });
 
   return {
     sky,
@@ -139,7 +139,11 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
     front: buildings.front,
     updateLeans: buildings.updateLeans,
     // 차를 따라다니는 것들 위치 갱신 (distance: 코스 거리)
-    follow(carZ, distance) {
+    // lookBack: 카메라가 뒤를 볼 수 있는 장면(연출, 차 고르기)인지
+    follow(carZ, distance, lookBack) {
+      const behind = lookBack || carZ > -45; // 구간 첫머리에서는 옆에 지난 구간의 건물이 걸린다
+      street.update(distance, behind);
+      buildings.mesh.count = drawnCount(buildings.mesh, behind);
       sky.position.set(0, 0, carZ);
       // 도심이 등 뒤로 사라진 뒤에는 건물을 아예 그리지 않는다
       buildings.mesh.visible = distance < ranges.cityEnd + 60;
