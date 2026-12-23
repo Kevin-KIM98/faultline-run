@@ -122,10 +122,12 @@ export function createSpray(scene, capacity, shared) {
         const mist = Math.random() < 0.35;
         const keep = mist ? 0.8 + Math.random() * 0.12 : 0.62 + Math.random() * 0.26; // 차 속도를 얼마나 따라가나
         const spread = (Math.random() - 0.5) * (mist ? 5 : 2.6);
+        // 이번 프레임 동안 바퀴가 지나온 자리에 고르게 뿌린다. 현재 자리에만 뿌리면 fps가 낮을 때 물보라가 차보다 앞에 생겨 길을 가린다.
+        const u = Math.random();
         emit(
           w.x + (Math.random() - 0.5) * 0.3,
           0.05 + Math.random() * 0.1,
-          w.z + Math.random() * 0.4,
+          w.z + Math.random() * 0.4 + carSpeed * dt * (u + keep * (1 - u)),
           spread + lateralVel * 0.6 + (w.push || 0),
           (mist ? 0.8 : 1.6) + Math.random() * (2.2 + speedRatio * 3.0),
           -carSpeed * keep,

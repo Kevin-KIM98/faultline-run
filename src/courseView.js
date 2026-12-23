@@ -292,13 +292,18 @@ export function createCourseView({ scene, shared, track, game }) {
       const floor = mesh(geo.unit, warnMat, 0, 0.03, 0);
       floor.scale.set(o.halfW * 2, 1, o.halfL * 2);
       warn.add(floor);
+      // 폭발할 차선을 차 쪽으로 길게 칠한다. 앞이 가려져도 지금 달리는 차선이 위험한지 바로 보이게.
+      const stripMat = emitMaterial(shared, new THREE.Color(3.2, 0.16, 0.1), { opacity: 0, offset: true });
+      const strip = mesh(geo.unit, stripMat, 0, 0.03, o.halfL + cfg.explosion.warnStripM / 2);
+      strip.scale.set(o.halfW * 2, 1, cfg.explosion.warnStripM);
+      warn.add(strip);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) warn.add(mesh(geo.pillar, pillarMat, sx * o.halfW, 4.5, sz * o.halfL));
       const fireMat = emitMaterial(shared, new THREE.Color(7.0, 3.2, 0.9), { additive: true, opacity: 0 });
       const fire = mesh(geo.ball, fireMat, 0, 1, 0);
       const scorch = mesh(geo.unit, darkDecal, 0, 0.02, 0);
       scorch.scale.set(o.halfW * 2, 1, o.halfL * 2);
       g.add(warn, fire, scorch);
-      return { root: g, warn, warnMat, fire, fireMat, scorch };
+      return { root: g, warn, warnMat, stripMat, fire, fireMat, scorch };
     },
   };
   const views = game.course.obstacles.map((o) => {
@@ -360,7 +365,9 @@ export function createCourseView({ scene, shared, track, game }) {
           if (o.state === 'warn') {
             // 예고: 터질 때가 가까울수록 빨리 깜빡인다
             const t = o.timer / ex.warnSec;
-            v.warnMat.uniforms.uOpacity.value = 0.45 + 0.5 * Math.abs(Math.sin(o.timer * (9 + 16 * t)));
+            const blink = Math.abs(Math.sin(o.timer * (9 + 16 * t)));
+            v.warnMat.uniforms.uOpacity.value = 0.45 + 0.5 * blink;
+            v.stripMat.uniforms.uOpacity.value = 0.3 + 0.25 * blink;
           } else if (o.state === 'blast') {
             const t = Math.min(1, o.timer / ex.blastSec);
             const r = (o.halfW + 2.5) * (0.35 + 0.65 * Math.sqrt(t));

@@ -254,6 +254,15 @@ async function boot() {
     restart();
   });
 
+  // 폭발 구역의 차선에 있으면 가장 가까운 빈 차선 쪽을 알려 준다
+  function blastAdvice(o) {
+    const half = car.cfg.size.widthM / 2;
+    if (Math.abs(car.x - o.x) > o.halfW + half) return '그대로 직진';
+    const step = o.halfW + track.laneWidthM / 2;
+    const edge = (track.lanes * track.laneWidthM) / 2 - half;
+    const target = [o.x - step, o.x + step].filter((x) => Math.abs(x) <= edge).sort((a, b) => Math.abs(a - car.x) - Math.abs(b - car.x))[0];
+    return target < car.x ? '◀ 왼쪽으로' : '오른쪽으로 ▶';
+  }
   function handleEvents() {
     for (const e of game.drainEvents()) {
       if (e.type === 'section') {
@@ -269,7 +278,7 @@ async function boot() {
         combo++;
         hud.toast(combo > 1 ? `파괴! ×${combo}` : '파괴!', 'good');
       } else if (e.type === 'nearMiss') hud.toast(`아슬아슬! 부스터 +${carCfg.boost.nearMissChargePct}%`, 'good');
-      else if (e.type === 'blastWarn' && !game.invincible) hud.toast('폭발 예고! 붉은 차선을 비우세요', 'bad', 1.1);
+      else if (e.type === 'blastWarn' && !game.invincible) hud.toast(`폭발 예고! ${blastAdvice(e.obstacle)}`, 'bad', 1.1);
       else if (e.type === 'takeoff') hud.toast('점프!', '', 1.0);
       else if (e.type === 'land') hud.toast(`착지 · ${Math.round(e.distance)}m`, 'good');
       else if (e.type === 'finish' || e.type === 'fail') endTimer = e.type === 'finish' ? 1.3 : 1.1;

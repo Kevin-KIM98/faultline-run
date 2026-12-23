@@ -50,7 +50,7 @@
   "curvePushSec": 0.2,
   "checkpoint": { "atM": 2150, "speedKmh": 200, "minDurability": 50 },
   "stars": { "twoStarSec": 85, "threeStarDurability": 70 },
-  "explosion": { "warnSec": 1.2, "leadSec": 0.45, "blastSec": 0.45 },
+  "explosion": { "warnSec": 1.2, "leadSec": 0.45, "blastSec": 0.45, "warnStripM": 130 },
   "traffic": { "speedKmh": 90, "activateM": 220, "minRowGapM": 80 },
   "falling": { "triggerM": 240, "fallSec": 0.9, "solidAfter": 0.6, "heightM": 28 },
   "shapes": {
