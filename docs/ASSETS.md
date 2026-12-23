@@ -19,6 +19,7 @@
 | collapse_wall | 효과 | 굴러오는 먼지 구름, 길 위로 기울어지는 건물 (`src/ruins.js`) | 완료 (코드) | - |
 | jump_ramp, chasm | 3D | 경사판·줄무늬, 바위와 철근이 드러난 절단면 | 완료 (코드) | - |
 | coast_sea, coast_cliff, guardrail, palm, hills | 3D | 바다 판, 바위 결 절벽, 휘어진 야자수, 먼 산줄기 | 완료 (코드) | - |
+| mountain_terrain, pine, dead_tree, log, boulder, lava, volcano, bridge_tower | 3D·셰이더 | 코스 2: 산비탈 지형, 소나무, 탄 나무, 쓰러진 나무, 바위, 용암, 먼 화산, 끊긴 다리의 탑 (`src/mountain.js`, `src/props.js`, `src/world.js`) | 완료 (코드) | - |
 | tunnel, finish_gate, road_sign | 3D | 둥근 천장, 돌테 입구, 표지판(글자는 기기 글꼴로 그림), 빛나는 문 | 완료 (코드) | - |
 | ui_hud | 화면 | HTML·CSS (진행 막대, 내구도, 결과·멈춤 화면) | 완료 (코드) | - |
 | sfx_engine, sfx_wind, sfx_tire, sfx_* (충돌·폭발·붕괴 등 14종) | 소리 | 코드로 합성 (`src/synth.js`), 음원 파일 없음 | 완료 (코드) | - |

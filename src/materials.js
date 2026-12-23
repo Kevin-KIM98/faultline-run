@@ -32,6 +32,8 @@ uniform float uGloss;
 uniform vec4 uCross;
 uniform float uCityEnd;
 uniform sampler2D uNoise;
+uniform vec3 uFlat;
+uniform float uSnow;
 varying vec3 vWorld;
 varying vec3 vPos;
 varying vec3 vN;
@@ -49,16 +51,36 @@ void main() {
   vec3 toP = vPos - cameraPosition;
   float dist = length(toP);
   vec3 V = toP / dist;
-  vec3 light = mix(vec3(0.38, 0.35, 0.30), vec3(0.74, 0.68, 0.57), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) + uSunColor * max(dot(N, uSunDir), 0.0);
+  vec3 light = mix(AMB_LOW, AMB_HIGH, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) + uSunColor * max(dot(N, uSunDir), 0.0);
   vec3 base = uColor * vTint;
   #ifdef GRAIN
     // 바위·콘크리트: 옆면은 가로로 쌓인 결, 윗면은 얼룩
     vec2 guv = abs(N.y) > 0.75 ? vWorld.xz : vec2(vWorld.z + vWorld.x, vWorld.y * 2.6);
-    float g1 = texture2D(uNoise, guv / GRAIN).r;
+    vec4 g0 = texture2D(uNoise, guv / GRAIN);
+    float g1 = g0.r;
     float g2 = texture2D(uNoise, guv / (GRAIN * 0.2)).g;
     base *= mix(1.0, 0.35 + 1.3 * smoothstep(0.25, 0.75, g1 * 0.6 + g2 * 0.4), GRAIN_AMOUNT);
   #endif
+  #ifdef TERRAIN
+    // 산비탈: 가파른 곳은 바위, 완만한 곳은 풀·흙, 높은 곳은 눈
+    float rough_ = g0.b - 0.5; // 위에서 읽은 값을 다시 써서 폰의 부담을 줄인다
+    float lie = smoothstep(0.62, 0.86, N.y + rough_ * 0.5);
+    base = mix(base, uFlat * (0.55 + 0.9 * g1), lie);
+    base = mix(base, vec3(0.62, 0.68, 0.78), smoothstep(uSnow, uSnow + 22.0, vWorld.y + rough_ * 40.0) * smoothstep(0.35, 0.7, N.y));
+  #endif
   vec3 col = base * light;
+  #ifdef LAVA
+    // 식어 굳은 바위 사이로 갈라져 보이는 용암. 길에서 4m 안에는 없다 (장애물과 헷갈리지 않게)
+    float vein = 1.0 - smoothstep(0.0, 0.045, abs(g1 * 0.75 + g2 * 0.25 - 0.5));
+    float pool = smoothstep(0.60, 0.66, g1 * 0.8 + g2 * 0.2);
+    float heat = max(vein * 0.8, pool) * smoothstep(0.55, 0.85, N.y);
+    #if LAVA == 1
+      heat *= smoothstep(3.0, 6.5, abs(vWorld.x) - 7.0);
+    #else
+      heat = 0.35 + 0.65 * max(heat, smoothstep(0.35, 0.6, g1)); // 용암 강
+    #endif
+    col += vec3(3.4, 0.62, 0.07) * heat * (0.45 + 0.9 * g2);
+  #endif
   // 젖은 표면 느낌: 비스듬히 볼수록 하늘이 비친다
   float F = uGloss * pow(1.0 - max(dot(N, -V), 0.0), 4.0);
   vec3 R = reflect(V, N);
@@ -129,12 +151,12 @@ export function rangeUniforms(shared, options = {}) {
   };
 }
 
-// options: { show, hide, side, offset(노면에 붙는 판의 깜빡임 방지) }
+// options: { show, hide, side, offset(노면에 붙는 판의 깜빡임 방지), grain, terrain: { flat(완만한 곳의 색), snow(눈이 시작되는 높이) }, lava(1 = 길가 벌판, 2 = 강) }
 export function propMaterial(shared, color, gloss = 0, options = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: PROP_VERT,
     fragmentShader: PROP_FRAG,
-    defines: { ...(options.crossings ? { CROSSINGS: 1 } : {}), ...(options.grain ? { GRAIN: options.grain.toFixed(1), GRAIN_AMOUNT: (options.grainAmount ?? 1).toFixed(2) } : {}) }, // 무늬 한 번이 되풀이되는 길이(m), 300의 약수
+    defines: { ...(options.crossings ? { CROSSINGS: 1 } : {}), ...(options.grain ? { GRAIN: options.grain.toFixed(1), GRAIN_AMOUNT: (options.grainAmount ?? 1).toFixed(2) } : {}), ...(options.terrain ? { TERRAIN: 1 } : {}), ...(options.lava ? { LAVA: options.lava } : {}) }, // 무늬 한 번이 되풀이되는 길이(m), 300의 약수
     side: options.side ?? THREE.FrontSide,
     polygonOffset: !!options.offset,
     polygonOffsetFactor: -2,
@@ -149,6 +171,8 @@ export function propMaterial(shared, color, gloss = 0, options = {}) {
       uGloss: { value: gloss },
       uCross: { value: new THREE.Vector4(...(options.crossings || []).flat()) },
       uCityEnd: { value: options.cityEnd ?? FAR },
+      uFlat: { value: new THREE.Color(options.terrain?.flat ?? 0) },
+      uSnow: { value: options.terrain?.snow ?? FAR },
     },
   });
 }

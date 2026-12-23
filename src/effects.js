@@ -1,12 +1,12 @@
 // 언제 어떤 연출을 내보낼지: 폭발, 잔해 먼지, 충돌, 착지 물보라, 해안 붕괴, 추격 먼지, 터널 먼지.
 // 게임 규칙은 읽기만 한다. 수치는 data/vfx.json.
 import { leanAt } from './ruins.js';
-const DUST = [0.42, 0.33, 0.25];
 const DARK = [0.1, 0.085, 0.08];
 const WATER = [0.95, 0.8, 0.66];
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audio }) {
+export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audio, look }) {
+  const DUST = look.dust;
   const car = game.car;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
   const edge = roadHalf + track.sidewalkWidthM;
@@ -154,8 +154,9 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audi
             crumbled.add(o);
             dust(o.d, o.x, cc.dust, { spreadX: 1.4, spreadD: o.halfL, size: 3.4, up: 2.5 });
             burst(o.d, o.x, { halfL: o.halfL, amount: 0.7, color: 0x4a4a50 });
-            // 바다로 떨어진 도로 조각이 물기둥을 일으킨다
-            times(cc.splash, () => vfx.spawn({ x: edge + rand(2, 9), y: -4, d: o.d + rand(-8, 8), vx: rand(-1, 2), vy: rand(9, 19), life: rand(0.9, 1.6), from: 1.5, to: rand(4, 7), opacity: 0.65, drag: 0.7, rise: -9, color: WATER, delay: rand(0, 0.25) }));
+            // 바다로 떨어진 도로 조각이 물기둥을 일으킨다 (벼랑에서는 골짜기로 흙먼지가 쏟아진다)
+            if (look.mountain) times(cc.splash, () => vfx.spawn({ x: roadHalf + rand(1.5, 6), y: rand(-3, 0), d: o.d + rand(-6, 6), vx: rand(0.5, 4), vy: rand(-9, -2), life: rand(0.9, 1.6), from: 1.5, to: rand(4, 7), opacity: 0.5, drag: 0.7, rise: -3, color: DUST, delay: rand(0, 0.25) }));
+            else times(cc.splash, () => vfx.spawn({ x: edge + rand(2, 9), y: -4, d: o.d + rand(-8, 8), vx: rand(-1, 2), vy: rand(9, 19), life: rand(0.9, 1.6), from: 1.5, to: rand(4, 7), opacity: 0.65, drag: 0.7, rise: -9, color: WATER, delay: rand(0, 0.25) }));
             shakeAt(o.d, cc.shake, 160);
             audio.crumble(o.d, o.x);
           }

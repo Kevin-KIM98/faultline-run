@@ -52,7 +52,11 @@
         "scene": "mountain",
         "tunnelSign": ["고개 터널", "PASS TUNNEL"],
         "signs": [[420, "대피로 직진", "ESCAPE ROUTE"], [1240, "낙석 주의", "FALLING ROCKS"], [3400, "고개 터널", "600 m"], [3670, "고개 터널", "350 m"]],
-        "blastWord": "분출"
+        "blastWord": "분출",
+        "vfx": {
+          "roadsideFire": { "everyM": 45, "fromM": 1790, "toM": 2500, "seeM": 200, "perSec": 9 },
+          "roadsideBlast": { "everyM": 85, "fromM": 1830, "toM": 2460, "aheadM": 120, "sideM": 14, "fire": 22, "smoke": 14, "flash": 0.14, "shake": 0.25 }
+        }
       }
     }
   ]

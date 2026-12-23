@@ -5,7 +5,7 @@ import { propMaterial, emitMaterial } from './materials.js';
 import { hazardMesh } from './hazards.js';
 import { mulberry32 } from './rng.js';
 import { mergeGeometries } from './mergeGeo.js';
-import { chunk, palmGeometry, rubble, smallRubble, signTexture } from './props.js';
+import { chunk, palmGeometry, rubble, smallRubble, signTexture, fallenPine, boulder } from './props.js';
 import { createTrafficGeometry } from './trafficModel.js';
 
 const FAR = 1e9;
@@ -46,7 +46,9 @@ function flat(geo) {
   return geo;
 }
 
-export function createCourseView({ scene, shared, track, game, billowCount }) {
+// scenery: 코스의 표지판·풍경 종류 (courses.json의 look), look: 분위기 값 (looks.js)
+export function createCourseView({ scene, shared, track, game, billowCount, scenery, look }) {
+  const mountain = !!look.mountain;
   const cfg = game.course.cfg;
   const jump = game.course.jump;
   const L = track.loopLengthM;
@@ -71,20 +73,22 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     return m;
   };
   const coast = [cityEnd, tunnelStart + 12];
-  // 바다 (오른쪽) · 난간 · 절벽 (왼쪽)
-  addFollower(flat(new THREE.PlaneGeometry(1600, 1500, 1, 150)), propMaterial(shared, 0x0b1a26, 0.85, { show: coast }), edge + 800, -5);
-  addFollower(new THREE.BoxGeometry(0.16, 0.5, 1500, 1, 1, 150), propMaterial(shared, 0x8f8a82, 0.3, { show: coast }), edge - 0.25, 0.85);
-  addFollower(new THREE.BoxGeometry(0.3, 0.6, 1500, 1, 1, 150), propMaterial(shared, 0x3a3836, 0.1, { show: coast }), edge - 0.25, 0.3);
-  const cliff = [
-    [-edge, 0],
-    [-edge - 5, 13],
-    [-edge - 20, 36],
-    [-edge - 55, 66],
-    [-1500, 96],
-  ];
-  addFollower(extrudeProfile(cliff, 1500, 150), propMaterial(shared, 0x7a6248, 0.0, { show: coast, side: THREE.DoubleSide, grain: 60 }));
-  // 끊긴 도로 아래: 깊은 바닥
-  addFollower(flat(new THREE.PlaneGeometry(3000, 1500, 1, 150)), propMaterial(shared, 0x040405, 0.0, { show: [gap[0] - 4, gap[1] + 4] }), 0, -34);
+  if (!mountain) {
+    // 바다 (오른쪽) · 난간 · 절벽 (왼쪽)
+    addFollower(flat(new THREE.PlaneGeometry(1600, 1500, 1, 150)), propMaterial(shared, 0x0b1a26, 0.85, { show: coast }), edge + 800, -5);
+    addFollower(new THREE.BoxGeometry(0.16, 0.5, 1500, 1, 1, 150), propMaterial(shared, 0x8f8a82, 0.3, { show: coast }), edge - 0.25, 0.85);
+    addFollower(new THREE.BoxGeometry(0.3, 0.6, 1500, 1, 1, 150), propMaterial(shared, 0x3a3836, 0.1, { show: coast }), edge - 0.25, 0.3);
+    const cliff = [
+      [-edge, 0],
+      [-edge - 5, 13],
+      [-edge - 20, 36],
+      [-edge - 55, 66],
+      [-1500, 96],
+    ];
+    addFollower(extrudeProfile(cliff, 1500, 150), propMaterial(shared, 0x7a6248, 0.0, { show: coast, side: THREE.DoubleSide, grain: 60 }));
+  }
+  // 끊긴 도로 아래: 깊은 바닥 (산에서는 용암이 흐른다)
+  addFollower(flat(new THREE.PlaneGeometry(3000, 1500, 1, 150)), propMaterial(shared, 0x040405, 0.0, { show: [gap[0] - 4, gap[1] + 4], ...(mountain ? { grain: 60, lava: 2 } : {}) }), 0, mountain ? -15 : -34);
   // 터널: 벽·천장
   const W = edge;
   const tunnel = [[W, 0], [W, 3.4]];
@@ -117,18 +121,20 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   // 벽을 따라 이어지는 안내 불빛
   instanced(new THREE.BoxGeometry(0.08, 0.1, 3.2), emitMaterial(shared, new THREE.Color(0.5, 2.6, 2.0), inTunnel), (d, s, z) => d.position.set(s * (W - 0.3), 1.25, z));
 
-  // 해안도로 야자수: 30m마다 길 양쪽 (가로등 사이)
-  const palmZ = [];
-  for (let c = -3; c <= 1; c++) for (let i = 0; i < L / 30; i++) palmZ.push(c * L - i * 30);
-  const onCoast = { show: [cityEnd + 20, tunnelStart - 20] };
-  const palm = palmGeometry();
-  const placePalm = (d, s, z) => {
-    d.position.set(s * (edge - 1.6), 0, z);
-    d.rotation.set(0, z * 0.7 + s, 0);
-    d.scale.setScalar(0.92 + ((Math.abs(z) / 30) % 3) * 0.08);
-  };
-  instanced(palm.trunk, propMaterial(shared, 0x5a4632, 0.0, { ...onCoast, grain: 3 }), placePalm, palmZ);
-  instanced(palm.leaf, propMaterial(shared, 0x3a5424, 0.1, { ...onCoast, side: THREE.DoubleSide }), placePalm, palmZ);
+  if (!mountain) {
+    // 해안도로 야자수: 30m마다 길 양쪽 (가로등 사이)
+    const palmZ = [];
+    for (let c = -3; c <= 1; c++) for (let i = 0; i < L / 30; i++) palmZ.push(c * L - i * 30);
+    const onCoast = { show: [cityEnd + 20, tunnelStart - 20] };
+    const palm = palmGeometry();
+    const placePalm = (d, s, z) => {
+      d.position.set(s * (edge - 1.6), 0, z);
+      d.rotation.set(0, z * 0.7 + s, 0);
+      d.scale.setScalar(0.92 + ((Math.abs(z) / 30) % 3) * 0.08);
+    };
+    instanced(palm.trunk, propMaterial(shared, 0x5a4632, 0.0, { ...onCoast, grain: 3 }), placePalm, palmZ);
+    instanced(palm.leaf, propMaterial(shared, 0x3a5424, 0.1, { ...onCoast, side: THREE.DoubleSide }), placePalm, palmZ);
+  }
   dummy.scale.set(1, 1, 1);
   dummy.rotation.set(0, 0, 0);
 
@@ -141,7 +147,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     fixed.push({ object, d });
     return object;
   };
-  const rock = propMaterial(shared, 0x6a5844, 0.0, { grain: 60 });
+  const rock = propMaterial(shared, mountain ? 0x5f5c58 : 0x6a5844, 0.0, { grain: 60, ...(mountain ? { terrain: { flat: 0x45473f, snow: 52 } } : {}) });
   // 터널 입구가 뚫린 산
   // 능선: 왼쪽은 절벽과 이어지고, 오른쪽은 바다 쪽으로 낮아지며 끝난다
   const ridge = new THREE.Shape();
@@ -150,8 +156,11 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   ridge.lineTo(-W, 8.4);
   ridge.lineTo(-W, 0);
   ridge.lineTo(-900, 0);
-  for (const [x, y] of [[-900, 120], [-520, 150], [-300, 118], [-190, 126], [-110, 92], [-60, 84], [-20, 62], [15, 58], [48, 44], [80, 39], [118, 24], [150, 17], [185, 6], [215, -6]]) ridge.lineTo(x, y);
-  ridge.lineTo(W, -6);
+  const skyline = mountain
+    ? [[-900, 210], [-520, 240], [-300, 172], [-190, 150], [-110, 104], [-60, 92], [-20, 70], [15, 63], [48, 47], [80, 28], [118, 4], [150, -20], [185, -45], [215, -74]]
+    : [[-900, 120], [-520, 150], [-300, 118], [-190, 126], [-110, 92], [-60, 84], [-20, 62], [15, 58], [48, 44], [80, 39], [118, 24], [150, 17], [185, 6], [215, -6]];
+  for (const [x, y] of skyline) ridge.lineTo(x, y);
+  ridge.lineTo(W, skyline.at(-1)[1]);
   ridge.closePath();
   addFixed(new THREE.Mesh(new THREE.ExtrudeGeometry(ridge, { depth: 8, bevelEnabled: false }), rock), tunnelStart + 8.5);
   // 입구: 둥근 돌테와 그 안쪽 불빛, 위에 표지판
@@ -195,8 +204,8 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     }
     addFixed(g, d);
   };
-  board(tunnelStart - 1.8, '도심 터널', 'CITY TUNNEL', 11.4, 13, false);
-  for (const [d, title, sub] of [[420, '대피로 직진', 'ESCAPE ROUTE'], [1250, '대피로 직진', 'ESCAPE ROUTE'], [3230, '도심 터널', '600 m'], [3560, '도심 터널', '250 m']]) board(d, title, sub, 7.6, 8.4, true);
+  board(tunnelStart - 1.8, ...scenery.tunnelSign, 11.4, 13, false);
+  for (const [d, title, sub] of scenery.signs) board(d, title, sub, 7.6, 8.4, true);
   // 도착선
   const goal = emitMaterial(shared, new THREE.Color(1.0, 3.6, 4.2));
   for (const s of [-1, 1]) addFixed(new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.2, 0.6), goal), cfg.lengthM, s * (roadHalf + 1.2), 3.6);
@@ -223,15 +232,15 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     ramp.add(side);
   }
   addFixed(ramp, jump.rampStart);
-  addFixed(new THREE.Mesh(new THREE.PlaneGeometry(3000, 34), propMaterial(shared, 0x2a221d, 0.0, { side: THREE.DoubleSide })), jump.gapEnd, 0, -17);
+  addFixed(new THREE.Mesh(new THREE.PlaneGeometry(3000, 34), propMaterial(shared, mountain ? 0x2b2a2e : 0x2a221d, 0.0, { side: THREE.DoubleSide, ...(mountain ? { grain: 60 } : {}) })), jump.gapEnd, 0, -17);
   addFixed(new THREE.Mesh(new THREE.BoxGeometry(roadHalf * 2 + 10, 1.2, 0.4), propMaterial(shared, 0x6a655e, 0.1)), jump.gapEnd - 0.2, 0, -0.6);
   addFixed(new THREE.Mesh(flat(new THREE.PlaneGeometry(roadHalf * 2, 1.2)), emitMaterial(shared, orange, { offset: true })), jump.gapEnd + 1, 0, 0.03);
   // 뛰어오른 쪽 절단면: 앞모습 카메라에서 끊긴 깊이가 보이게. 도로 두께, 어두운 흙, 깊은 곳의 불빛.
   const cut = new THREE.Group();
   const strata = [
     [0.9, -0.45, propMaterial(shared, 0x9a9184, 0.1, { grain: 6 })],
-    [6, -3.9, propMaterial(shared, 0x5c5243, 0.0, { grain: 12 })],
-    [27, -20.4, propMaterial(shared, 0x241a14, 0.0, { grain: 30 })],
+    [6, -3.9, propMaterial(shared, mountain ? 0x4a484b : 0x5c5243, 0.0, { grain: 12 })],
+    [27, -20.4, propMaterial(shared, mountain ? 0x1d1b1e : 0x241a14, 0.0, { grain: 30 })],
   ];
   for (const [h, y, m] of strata) {
     const face = new THREE.Mesh(new THREE.BoxGeometry(3000, h, 0.4), m);
@@ -248,7 +257,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   for (let i = 0; i < 11; i++) slabs.push(chunk(rnd, 2.2 + rnd() * 1.6, 0.5, 1.4 + rnd()).rotateX(rnd() * 0.5).translate((i - 5) * 2.3 + rnd(), -0.4 - rnd() * 0.3, -0.4 - rnd() * 0.5));
   const rods = [];
   for (let i = 0; i < 26; i++) rods.push(new THREE.CylinderGeometry(0.035, 0.035, 1.4 + rnd(), 5).rotateX(Math.PI / 2 + (rnd() - 0.3) * 0.9).translate((rnd() - 0.5) * 26, -0.7 - rnd() * 0.6, -0.9));
-  cut.add(new THREE.Mesh(mergeGeometries(jut), propMaterial(shared, 0x6a5e4d, 0.0, { grain: 6 })));
+  cut.add(new THREE.Mesh(mergeGeometries(jut), propMaterial(shared, mountain ? 0x55535a : 0x6a5e4d, 0.0, { grain: 6 })));
   cut.add(new THREE.Mesh(mergeGeometries(slabs), propMaterial(shared, 0x8d857a, 0.05, { grain: 3 })));
   cut.add(new THREE.Mesh(mergeGeometries(rods), propMaterial(shared, 0x4a2a1a, 0.1)));
   for (let i = 0; i < 9; i++) {
@@ -270,7 +279,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
 
   // ── 붕괴 벽: 차 뒤를 쫓아오는 먼지 덩어리 (따라잡히면 화면을 덮는다)
   const wall = new THREE.Group();
-  const dust = new THREE.Mesh(new THREE.BoxGeometry(3000, 170, 60), emitMaterial(shared, new THREE.Color(0.11, 0.075, 0.05)));
+  const dust = new THREE.Mesh(new THREE.BoxGeometry(3000, 170, 60), emitMaterial(shared, new THREE.Color(...look.wall.back)));
   dust.position.set(0, 85, 30);
   wall.add(dust);
   const fissure = new THREE.Mesh(new THREE.BoxGeometry(edge * 2 + 20, 1.4, 0.6), emitMaterial(shared, new THREE.Color(5.0, 1.6, 0.3)));
@@ -283,7 +292,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     return { x: (rnd() * 2 - 1) * 75, y: row * 15 + rnd() * 10, z: row * 7 + rnd() * 6, r: 9 + row * 4 + rnd() * 6, p: rnd() * 6.28, s: 0.6 + rnd() * 0.9 };
   });
   const puffTint = new THREE.Color();
-  puffs.forEach((p, i) => billows.setColorAt(i, puffTint.setRGB(0.2, 0.15, 0.115).multiplyScalar(0.6 + rnd() * 0.7)));
+  puffs.forEach((p, i) => billows.setColorAt(i, puffTint.setRGB(...look.wall.tint).multiplyScalar(0.6 + rnd() * 0.7)));
   wall.add(billows);
   const rollBillows = (time) => {
     puffs.forEach((p, i) => {
@@ -301,7 +310,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   scene.add(wall);
 
   // ── 장애물
-  const concrete = [0xb4a895, 0x9c9080, 0xc0b29c].map((c) => propMaterial(shared, c, 0.05, { grain: 3 }));
+  const concrete = (mountain ? [0x8f8b86, 0x7d7873, 0x9b948c] : [0xb4a895, 0x9c9080, 0xc0b29c]).map((c) => propMaterial(shared, c, 0.05, { grain: 3 }));
   const steelRod = propMaterial(shared, 0x5a2e1c, 0.1);
   const paintColors = [0x6a7078, 0x7a2a26, 0x2a3c5c, 0xb0aa9e, 0x3a3a3e];
   const carPaint = paintColors.map((c) => propMaterial(shared, c, 0.55));
@@ -312,11 +321,17 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   const pillarMat = emitMaterial(shared, new THREE.Color(7.0, 0.3, 0.2));
   const geo = {
     small: [0, 1, 2].map(() => smallRubble(rnd)),
-    big: [0, 1, 2].map(() => rubble(rnd)),
+    big: [0, 1, 2].map(() => (mountain ? { stone: boulder(rnd) } : rubble(rnd))),
     unit: flat(new THREE.PlaneGeometry(1, 1)),
     ring: flat(new THREE.RingGeometry(1.2, 1.9, 24)),
     pillar: new THREE.BoxGeometry(0.4, 9, 0.4),
+    reflector: new THREE.BoxGeometry(0.16, 1.1, 0.08),
   };
+  // 쓰러진 나무: 막는 차선 수마다 길이가 다르다
+  const pines = new Map();
+  const logWood = propMaterial(shared, 0x6b5240, 0.08, { grain: 3, grainAmount: 0.7 });
+  const logGreen = propMaterial(shared, 0x3d5c44, 0.03, { grain: 3, grainAmount: 0.8 });
+  const logEnd = emitMaterial(shared, new THREE.Color(3.0, 0.85, 0.16));
   const mesh = (g, m, x = 0, y = 0, z = 0) => {
     const o = new THREE.Mesh(g, m);
     o.position.set(x, y, z);
@@ -339,7 +354,8 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     debris_big(o) {
       const g = new THREE.Group();
       const r = geo.big[o.id % 3];
-      g.add(mesh(r.stone, concrete[o.id % 3]), mesh(r.steel, steelRod));
+      g.add(mesh(r.stone, concrete[o.id % 3]));
+      if (r.steel) g.add(mesh(r.steel, steelRod));
       g.rotation.y = (rnd() - 0.5) * 0.25;
       return { root: g };
     },
@@ -350,6 +366,16 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
       v.mark = mesh(geo.ring, mat, 0, 0.04, 0);
       v.markMat = mat;
       return v;
+    },
+    log(o) {
+      const key = o.halfW.toFixed(2);
+      if (!pines.has(key)) pines.set(key, fallenPine(rnd, o.halfW * 2));
+      const p = pines.get(key);
+      const g = new THREE.Group();
+      g.add(mesh(p.wood, logWood), mesh(p.green, logGreen));
+      // 양 끝의 반사판: 어디까지 막혔는지 멀리서도 보이게
+      for (const s of [-1, 1]) g.add(mesh(geo.reflector, logEnd, s * (o.halfW - 0.1), 0.95, 0.55));
+      return { root: g };
     },
     crack: (o) => ({ root: hazardMesh(shared, 'crack', o.halfW, o.halfL, o.id * 0.37) }),
     hole: (o) => ({ root: hazardMesh(shared, 'hole', o.halfW, o.halfL, o.id * 0.37) }),
@@ -393,7 +419,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     followers,
     wall,
     // 부서질 때 튀는 조각의 색
-    shardColor: (o) => (o.type === 'traffic' ? paintColors[o.id % paintColors.length] : 0x9a9085),
+    shardColor: (o) => (o.type === 'traffic' ? paintColors[o.id % paintColors.length] : o.type === 'log' ? (o.id % 2 ? 0x6b5240 : 0x3d5c44) : mountain ? 0x85807a : 0x9a9085),
     // base: 되감기 기준 거리 (차의 화면 z = -(거리 - base))
     // wallAdvance: 따라잡힌 뒤 먼지 벽이 화면을 덮도록 더 밀어 넣는 거리
     // lookBack: 카메라가 뒤를 보고 있는가 (평소에는 벽이 보이지 않으니 그리지 않는다)

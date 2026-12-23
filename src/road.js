@@ -48,6 +48,12 @@ ${BEND_GLSL}
 vec3 canyonReflection(vec3 wp, vec3 R, float rough) {
   vec3 sky = min(skyColor(R), vec3(8.0));
   float side = R.x < 0.0 ? -1.0 : 1.0;
+  #ifdef LOOK_MOUNTAIN
+    // 산길: 건물 벽 대신 나무와 비탈의 어두운 윤곽
+    float up = R.y / (length(R.xz) + 0.0001);
+    float ridge = 0.10 + 0.45 * abs(R.x) + 0.30 * texture2D(uNoise, vec2(mod(wp.z, uLoop) / 30.0 + R.x * 0.4, 0.3 + 0.2 * side)).a;
+    return mix(sky, vec3(0.045, 0.055, 0.07), smoothstep(ridge, ridge - mix(0.05, 0.25, rough), up) * smoothstep(0.03, 0.22, abs(R.x)));
+  #endif
   float t = (uFaceX - wp.x * side) / (abs(R.x) + 0.0001);
   vec3 hit = wp + R * t;
   float zl = mod(hit.z, uLoop);
@@ -187,7 +193,7 @@ void main() {
   #endif
 
   // 빛: 낮은 해 + 하늘빛 + 가로등 아래 빛 웅덩이 + 차 전조등·후미등
-  vec3 light = mix(vec3(0.52, 0.48, 0.42) + uSunColor * max(dot(N, uSunDir), 0.0), vec3(0.62, 0.42, 0.24), inTunnel);
+  vec3 light = mix(ROAD_AMB + uSunColor * max(dot(N, uSunDir), 0.0), vec3(0.62, 0.42, 0.24), inTunnel);
   float lk = floor((wp.z - uLampPhase) / uLampSpacing + 0.5);
   float dz = wp.z - (lk * uLampSpacing + uLampPhase);
   float dxl = ax - uLampX;
@@ -208,7 +214,7 @@ void main() {
 }
 `;
 
-export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges, crackedM, slabTex }) {
+export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges, crackedM, slabTex, lampColor = [1.0, 0.86, 0.62] }) {
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
 
   const reflRT = new THREE.WebGLRenderTarget(4, 4, {
@@ -243,7 +249,7 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
       uLampPhase: { value: -track.lampSpacingM / 2 },
       uLampX: { value: roadHalf + 0.9 },
       uLampH: { value: track.lampHeightM },
-      uLampColor: { value: new THREE.Color(1.0, 0.86, 0.62) },
+      uLampColor: { value: new THREE.Color(...lampColor) },
       uCar: { value: new THREE.Vector3() },
       uRand: { value: randTex },
       uFaceX: { value: roadHalf + track.sidewalkWidthM },
@@ -255,6 +261,7 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
   geo.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
+  const hasSide = ranges.cityEnd > 0;
   // 사거리 옆길: 같은 재질의 판을 구간마다 양옆에 깐다 (도로 본체와 달리 제자리에 있다)
   const side = [];
   for (const c of [1, 0, -1, -2]) {
@@ -264,6 +271,7 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
   }
   const sideMesh = new THREE.Mesh(mergeGeometries(side), material);
   sideMesh.frustumCulled = false;
+  sideMesh.visible = hasSide;
   mesh.renderOrder = sideMesh.renderOrder = 2;
 
   const tmpPos = new THREE.Vector3();
@@ -318,7 +326,8 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
       renderer.clear();
       renderer.render(scene, reflCam);
       renderer.setRenderTarget(prev);
-      mesh.visible = sideMesh.visible = true;
+      mesh.visible = true;
+      sideMesh.visible = hasSide;
       hidden.forEach((o, i) => (o.visible = was[i]));
     },
   };

@@ -3,24 +3,7 @@ import * as THREE from 'three';
 import { mulberry32 } from './rng.js';
 
 // 방향 → 노을 하늘 색. 하늘 돔, 건물 유리, 낮음 화질 노면 반사가 같은 식을 쓴다.
-export const SKY_GLSL = /* glsl */ `
-uniform vec3 uSunDir;
-vec3 skyColor(vec3 d) {
-  float h = max(d.y, 0.0);
-  float t = pow(h, 0.5);
-  vec3 horizon = vec3(0.98, 0.76, 0.43);
-  vec3 mid = vec3(0.64, 0.55, 0.40);
-  vec3 zenith = vec3(0.27, 0.32, 0.36);
-  vec3 c = mix(horizon, mid, smoothstep(0.0, 0.42, t));
-  c = mix(c, zenith, smoothstep(0.32, 1.0, t));
-  float sd = max(dot(d, uSunDir), 0.0);
-  c += vec3(1.0, 0.62, 0.26) * pow(sd, 5.0) * 0.30;
-  c += vec3(1.0, 0.76, 0.42) * pow(sd, 48.0) * 0.7;
-  c += vec3(1.0, 0.86, 0.62) * smoothstep(0.99925, 0.99975, sd) * 12.0;
-  c = mix(c, vec3(0.10, 0.07, 0.06), smoothstep(0.0, -0.12, d.y));
-  return c;
-}
-`;
+export const SKY_GLSL = '\n#include <faultline_sky>\n'; // skyColor(). 내용은 looks.js가 코스에 맞춰 채운다
 
 // 커브: 차보다 앞쪽에 있는 것을 거리의 제곱만큼 옆으로 민다 (도로가 휘어 보인다).
 // uBend = (휨 세기 1/2R, 휨 기준 z = 차 위치, 되감기 기준 거리, 안 씀)
@@ -40,19 +23,7 @@ vec3 bendPos(vec3 p) {
 }
 `;
 
-// 거리 안개. 해 쪽을 볼수록 안개가 금빛으로 밝아진다.
-export const FOG_GLSL = /* glsl */ `
-uniform float uFogDensity;
-vec3 applyFog(vec3 col, vec3 viewDir, float dist) {
-  float f = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-  // skyColor(지평선 바로 위)를 풀어 쓴 것. 높이가 고정이라 해 쪽 밝기만 계산하면 된다 (하늘 색을 바꾸면 함께 바꾼다)
-  float sd = max(dot(normalize(vec3(viewDir.x, 0.035, viewDir.z)), uSunDir), 0.0);
-  float sd2 = sd * sd;
-  float sd4 = sd2 * sd2;
-  vec3 fog = vec3(0.8377, 0.6721, 0.4174) + vec3(0.300, 0.186, 0.078) * sd4 * sd + vec3(0.70, 0.532, 0.294) * pow(sd, 48.0);
-  return mix(col, min(fog, vec3(1.02, 0.76, 0.43)), f);
-}
-`;
+export const FOG_GLSL = '\n#include <faultline_fog>\n'; // applyFog(). looks.js
 
 export { mulberry32 };
 

@@ -64,7 +64,7 @@ export function createMinimap(canvas, { game, track }) {
     const lane = (half * 2) / track.lanes;
     for (const o of course.obstacles) {
       if (o.gone || o.hit || o.d < car.distance - 5) continue;
-      mark(o.d, o.x, o.halfL * 2, o.type === 'blast' ? '#ff3b26' : o.type === 'traffic' ? '#e9e4da' : '#ff9a3c', o.type === 'blast' ? (o.halfW / (roadW / 2)) * half * 2 : lane * 0.72);
+      mark(o.d, o.x, o.halfL * 2, o.type === 'blast' ? '#ff3b26' : o.type === 'traffic' ? '#e9e4da' : '#ff9a3c', o.type === 'blast' || o.type === 'log' ? (o.halfW / (roadW / 2)) * half * 2 : lane * 0.72);
     }
     // 끊긴 도로
     const gapS = course.jump.lip - car.distance;

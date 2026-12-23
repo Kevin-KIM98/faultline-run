@@ -39,6 +39,7 @@ const FinalShader = {
     uniform float uTime;
     uniform float uExposure;
     varying vec2 vUv;
+    #include <faultline_grade>
 
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -93,9 +94,9 @@ const FinalShader = {
       col = aces(col * uExposure);
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(luma), col, 0.96);                               // 채도
-      col *= mix(vec3(0.97, 0.99, 1.05), vec3(1.05, 1.0, 0.88), smoothstep(0.05, 0.75, luma)); // 어두운 곳은 살짝 푸르게, 밝은 곳은 금빛
+      col *= mix(GRADE_LOW, GRADE_HIGH, smoothstep(0.05, 0.75, luma)); // 어두운 곳과 밝은 곳의 색 (looks.js)
       col = mix(col, col * col * (3.0 - 2.0 * col), 0.35);            // 대비
-      col += vec3(0.020, 0.012, 0.0) * (1.0 - luma);                  // 그림자에 온기
+      col += GRADE_SHADOW * (1.0 - luma);
 
       // 가장자리 어둡게 + 미세한 입자
       col *= 1.0 - 0.34 * smoothstep(0.45, 1.25, length((vUv - 0.5) * vec2(uAspect * 0.8, 1.0)) * 1.6);

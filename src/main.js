@@ -1,8 +1,9 @@
-// FAULTLINE RUN — M5 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
+// FAULTLINE RUN — 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
 import * as THREE from 'three';
 import { createGame, createBot, starsFor } from './game.js';
 import { createCarModel } from './carModel.js';
 import { buildCarConfig, carStats } from './cars.js';
+import { buildCourseConfig } from './courses.js';
 import { createWorld } from './world.js';
 import { createRoad } from './road.js';
 import { createCourseView } from './courseView.js';
@@ -21,11 +22,13 @@ import { createMinimap } from './minimap.js';
 import { createEngine } from './engine.js';
 import { createAudio } from './audio.js';
 import { createAutoScale } from './autoScale.js';
+import { setLook } from './looks.js';
 import { makeNoiseTexture, makeRandomTexture, makeSlabTexture } from './shared.js';
 
 const STEP = 1 / 120; // 물리 계산 간격 (화면 주사율과 무관하게 같은 조작감)
 const STORE_KEY = 'faultline.quality';
-const BEST_KEY = 'faultline.best';
+const BEST_KEY = 'faultline.best'; // 코스 1. 다른 코스는 뒤에 .코스id 를 붙인다
+const COURSE_KEY = 'faultline.course';
 const SOUND_KEY = 'faultline.sound';
 const CAR_KEY = 'faultline.car';
 const statusEl = document.getElementById('start-status');
@@ -55,11 +58,38 @@ const store = {
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [baseCar, carList, track, quality, courseCfg, controls, vfxCfg, audioCfg] = await Promise.all(['car', 'cars', 'track', 'quality', 'course', 'controls', 'vfx', 'audio'].map(loadJson));
+  const [baseCar, carList, track, quality, baseCourse, courseList, controls, vfxCfg, audioCfg] = await Promise.all(['car', 'cars', 'track', 'quality', 'course', 'courses', 'controls', 'vfx', 'audio'].map(loadJson));
   const carCfgs = carList.cars.map((entry) => buildCarConfig(baseCar, entry));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const params = new URLSearchParams(location.search);
+  // ── 코스: 풍경을 통째로 새로 만들어야 하므로, 바꾸면 화면을 다시 연다
+  const wanted = params.get('course') || store.get(COURSE_KEY);
+  const courseEntry = courseList.courses.find((c) => c.id === wanted) || courseList.courses.find((c) => c.id === courseList.default);
+  const courseCfg = buildCourseConfig(baseCourse, courseEntry);
+  const look = setLook(courseEntry.look.scene); // 재질을 만들기 전에
+  const bestKey = courseEntry.id === courseList.default ? BEST_KEY : `${BEST_KEY}.${courseEntry.id}`;
+  for (const c of courseList.courses) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'seg';
+    b.dataset.course = c.id;
+    b.textContent = c.name;
+    b.classList.toggle('on', c === courseEntry);
+    b.setAttribute('aria-pressed', c === courseEntry);
+    b.addEventListener('click', () => {
+      if (c === courseEntry) return;
+      store.set(COURSE_KEY, c.id);
+      const url = new URL(location.href);
+      if (store.get(COURSE_KEY) === c.id) url.searchParams.delete('course');
+      else url.searchParams.set('course', c.id); // 저장이 막힌 브라우저
+      startBtn.disabled = true;
+      statusEl.textContent = '코스를 바꾸는 중…';
+      history.replaceState(null, '', url);
+      location.reload();
+    });
+    document.getElementById('course-pick').appendChild(b);
+  }
   let qualityName = params.get('q') || store.get(STORE_KEY) || (isMobile ? quality.default.mobile : quality.default.desktop);
   if (!quality.levels[qualityName]) qualityName = quality.default.desktop;
 
@@ -82,21 +112,22 @@ async function boot() {
   const shared = {
     uSunDir: { value: sunBase.clone() },
     uFogDensity: { value: track.fogDensity },
-    uSunColor: { value: new THREE.Color(2.6, 1.55, 0.7) },
+    uSunColor: { value: new THREE.Color(...look.sun) },
     uBend: { value: new THREE.Vector4(0, 0, 0, 0) }, // (휨 세기, 차 z, 되감기 기준 거리, -)
   };
-  scene.fog = new THREE.FogExp2(new THREE.Color(1.02, 0.76, 0.43), track.fogDensity);
-  const ranges = { gap: [course.jump.lip, course.jump.gapEnd], cityEnd: courseCfg.sections[4].startM, tunnelStart: courseCfg.sections[5].startM };
+  scene.fog = new THREE.FogExp2(new THREE.Color(...look.fogCap), track.fogDensity);
+  const ranges = { gap: [course.jump.lip, course.jump.gapEnd], cityEnd: look.mountain ? -1e9 : courseCfg.sections[4].startM, // 산에는 건물과 사거리가 없다
+    tunnelStart: courseCfg.sections[5].startM };
 
   const noiseTex = makeNoiseTexture(renderer);
   const randTex = makeRandomTexture();
   shared.uNoise = { value: noiseTex };
   const post = createPost(renderer, scene, camera);
-  const crackedM = [courseCfg.sections[1].startM, course.jump.lip];
-  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM });
-  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM, slabTex: makeSlabTexture(renderer) });
+  const crackedM = [courseCfg.sections[look.mountain ? 2 : 1].startM, course.jump.lip];
+  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look });
+  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM, slabTex: makeSlabTexture(renderer), lampColor: look.lamps });
   scene.add(road.mesh, road.sideMesh);
-  const view = createCourseView({ scene, shared, track, game, billowCount: vfxCfg.wall.billows });
+  const view = createCourseView({ scene, shared, track, game, billowCount: vfxCfg.wall.billows, scenery: courseEntry.look, look });
   const ruins = planRuins(vfxCfg.ruins, world.front, track.loopLengthM, ranges.cityEnd);
   const leanOf = (k, i) => {
     const r = ruins.get(`${k}:${i}`);
@@ -117,7 +148,7 @@ async function boot() {
   }
   showModel(carIndex);
   const maxSpray = Math.max(...Object.values(quality.levels).map((l) => l.sprayMax));
-  const spray = createSpray(scene, maxSpray, shared);
+  const spray = createSpray(scene, maxSpray, shared, look.spray);
   const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
   const chase = createChaseCamera(camera);
   const cine = createCineCamera(camera, vfxCfg.cine);
@@ -126,7 +157,7 @@ async function boot() {
   const engine = createEngine(car, audioCfg.engine);
   const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off' });
   const fx = createEffects({
-    cfg: vfxCfg,
+    cfg: { ...vfxCfg, ...courseEntry.look.vfx },
     vfx,
     shards: { burst: (o) => shards.burst({ ...o, z: -(o.d - base) }) },
     game,
@@ -134,6 +165,7 @@ async function boot() {
     kick: chase.kick,
     ruins,
     audio,
+    look,
   });
   const hud = createHud({ course });
   const minimap = createMinimap(document.getElementById('minimap'), { game, track });
@@ -192,7 +224,7 @@ async function boot() {
   // ── 최고 기록 (이어 하기로 도착한 판은 남기지 않는다)
   let best = null;
   try {
-    best = JSON.parse(store.get(BEST_KEY) || 'null');
+    best = JSON.parse(store.get(bestKey) || 'null');
   } catch (_) {
     best = null;
   }
@@ -335,7 +367,7 @@ async function boot() {
       else if (!best || game.time < best.time) {
         const faster = best ? ` (${(best.time - game.time).toFixed(2)}초 단축)` : '';
         best = { time: game.time, stars: game.stars, car: car.cfg.id, durability: game.durability };
-        store.set(BEST_KEY, JSON.stringify(best));
+        store.set(bestKey, JSON.stringify(best));
         record = `새 최고 기록!${faster}`;
         showBest();
       } else record = `최고 기록 ${fmtTime(best.time)} · ${(game.time - best.time).toFixed(2)}초 느림`;
@@ -438,7 +470,7 @@ async function boot() {
         combo++;
         hud.toast(combo > 1 ? `파괴! ×${combo}` : '파괴!', 'good');
       } else if (e.type === 'nearMiss') hud.toast(`아슬아슬! 부스터 +${car.cfg.boost.nearMissChargePct}%`, 'good');
-      else if (e.type === 'blastWarn' && !game.invincible) hud.toast(`폭발 예고! ${blastAdvice(e.obstacle)}`, 'bad', 1.1);
+      else if (e.type === 'blastWarn' && !game.invincible) hud.toast(`${courseEntry.look.blastWord} 예고! ${blastAdvice(e.obstacle)}`, 'bad', 1.1);
       else if (e.type === 'takeoff' && !director.clears(car.speed)) hud.toast('속도 부족!', 'bad', 1.0);
       else if (e.type === 'land') hud.toast(`착지 · ${Math.round(e.distance)}m`, 'good');
       else if (e.type === 'finish' || e.type === 'fail') endTimer = e.type === 'finish' ? vfxCfg.cine.finish.resultDelaySec : 1.1;
@@ -574,7 +606,7 @@ async function boot() {
   chase.snap(car);
   requestAnimationFrame(frame);
 
-  statusEl.textContent = '무너지는 도시를 따돌리고 4.2km 앞 터널로 탈출하세요.';
+  statusEl.textContent = courseEntry.goal;
   startBtn.disabled = false;
   setTimeout(() => audio.prepare(), 300);
 
@@ -605,6 +637,7 @@ async function boot() {
     setBot(on) {
       botOn = on;
     },
+    courseId: courseEntry.id,
     pickCar,
     get carId() {
       return car.cfg.id;

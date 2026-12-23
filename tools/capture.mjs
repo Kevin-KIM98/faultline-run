@@ -140,6 +140,69 @@ async function cinema(label, opt, tag) {
   check(`${label}: 다시 시작하면 연출이 모두 초기화된다`, (await fx()).shot === null && (await page.evaluate(() => document.body.dataset.cine)) === '');
   await context.close();
 }
+// 코스 2: 시작 화면에서 고르고, 구간마다 보며 완주하고, 기록이 코스별로 남는지
+// part: 1 = 용암 지대까지, 2 = 다리부터 끝까지 (PC 높음은 느려서 둘로 나눠 동시에 돌린다)
+async function mountain(label, opt, tag, part) {
+  const { context, page } = await open(`${label} 산악`, opt, '?bot');
+  const id = () => page.evaluate(() => window.__game.courseId);
+  const ready = () => page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled, null, { timeout: 120000 });
+  check(`${label} 코스: 처음에는 도시 코스`, (await id()) === 'city');
+  const cityBest = JSON.stringify({ time: 60.5, stars: 2, car: 'fault', durability: 70 });
+  await page.evaluate((b) => localStorage.setItem('faultline.best', b), cityBest);
+  await Promise.all([page.waitForEvent('load'), page.click('[data-course="mountain"]')]);
+  await ready();
+  check(`${label} 코스: 고르면 바뀌고, 도시 기록은 보이지 않는다`, (await id()) === 'mountain' && (await page.isHidden('#best-record')) && (await page.textContent('#start-status')).includes('4.4km'), await page.textContent('#start-status'));
+  await frames(page, 2);
+  await page.screenshot({ path: join(OUT, `${tag}-40-mountain-start.png`) });
+  await page.click('#btn-start');
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  const at = async (condition, name) => {
+    const ok = await runUntil(page, condition);
+    await shot(page, `${tag}-${name}`);
+    await page.evaluate(() => window.__game.setTimeScale(0));
+    return ok;
+  };
+  const near = (type, from, to) => `g.course.obstacles.some(o => o.type === "${type}" && !o.gone && o.d - car.distance > ${from} && o.d - car.distance < ${to})`;
+  if (part !== 2) {
+    await at(`car.distance > 480 && ${near('traffic', 20, 45)}`, '41-forest');
+    check(`${label} 코스: 비탈에서 바위가 떨어진다`, await at('g.course.obstacles.some(o => o.type === "falling" && o.state === "falling" && o.timer > 0.35)', '42-slide'));
+    check(`${label} 코스: 쓰러진 나무가 길을 막는다`, await at(near('log', 14, 26), '43-log'));
+    check(`${label} 코스: 용암 분출 예고`, await at('g.course.obstacles.some(o => o.type === "blast" && o.state === "warn" && o.timer > 0.55)', '44-lava'), await page.textContent('#toast'));
+    await runUntil(page, 'g.course.obstacles.some(o => o.type === "blast" && o.state === "blast")');
+    await roll(page, 0.15);
+    const alive = await page.evaluate(() => window.__game.vfx.alive);
+    check(`${label} 코스: 분출에서 불꽃과 연기가 난다`, alive > 20, `입자 ${alive}개`);
+  }
+  if (part === 1) return void (await context.close());
+  const until = (test) => page.waitForFunction(new Function(`const s = window.__game.director.shot; const g = window.__game.game; return ${test};`), null, { polling: 'raf', timeout: 90000 });
+  await runUntil(page, 'car.distance > g.course.jump.lip - 20');
+  await page.evaluate(() => window.__game.setTimeScale(1));
+  await until('s && s.name === "jump" && s.t > 0.35');
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  await frames(page, 2);
+  await page.screenshot({ path: join(OUT, `${tag}-45-bridge-camera.png`) });
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  await runUntil(page, 'car.airborne && car.distance > g.course.jump.lip + 32');
+  await shot(page, `${tag}-46-canyon`);
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  await at(`car.distance > 2900 && ${near('hole', 14, 30)}`, '47-ledge');
+  await at('car.distance > 3930', '48-tunnel-entrance');
+  await at('car.distance > 4180', '49-tunnel');
+  await runUntil(page, 'g.phase !== "running"');
+  await page.evaluate(() => window.__game.setTimeScale(1));
+  await waitResult(page);
+  await frames(page, 2);
+  await page.screenshot({ path: join(OUT, `${tag}-50-mountain-result.png`) });
+  const s = await state(page);
+  check(`${label} 코스: 자동 운전 완주`, s.phase === 'finished' && s.jump >= 60, `${s.time.toFixed(1)}초, 별 ${s.stars}, 내구도 ${s.durability}`);
+  const best = await page.evaluate(() => [localStorage.getItem('faultline.best'), JSON.parse(localStorage.getItem('faultline.best.mountain'))]);
+  check(`${label} 코스: 기록이 코스별로 남는다`, best[0] === cityBest && Math.abs(best[1]?.time - s.time) < 0.01, `${best[1]?.time.toFixed(2)}초`);
+  await page.click('#btn-garage');
+  await Promise.all([page.waitForEvent('load'), page.click('[data-course="city"]')]);
+  await ready();
+  check(`${label} 코스: 도시로 돌아오면 도시 기록이 보인다`, (await id()) === 'city' && (await page.textContent('#best-record')).includes('1:00.5'), await page.textContent('#best-record'));
+  await context.close();
+}
 // 멈춘 채로 몇 프레임 그린 뒤 찍는다 (카메라·잔상이 자리를 잡도록)
 async function shot(page, name, { freeze = true, settle = 2 } = {}) {
   if (freeze) await page.evaluate(() => (window.__game.setTimeScale(0), window.__game.settleCamera()));
@@ -372,7 +435,7 @@ const scenarios = {
     check('폰: 멈춤 버튼', await page.isVisible('#pause'));
     await page.screenshot({ path: join(OUT, 'phone-11-pause.png') });
     await page.tap('#btn-pause-garage');
-    check('폰: 멈춤 화면에서 차 바꾸기', (await page.isVisible('#start')) && (await page.isHidden('#pause')));
+    check('폰: 멈춤 화면에서 차·코스 바꾸기', (await page.isVisible('#start')) && (await page.isHidden('#pause')));
     await context.close();
     // 해상도 자동 조절: 점검 환경은 아주 느리므로 저절로 낮아지되 하한을 지켜야 한다
     const slow = await open('폰 자동 해상도', PHONE, '?bot&scale=auto');
@@ -423,6 +486,17 @@ const scenarios = {
   },
   async phoneCinema() {
     await cinema('폰', PHONE, 'phone');
+  },
+
+  // 코스 2 "불의 고개" (PC 높음 + 폰 낮음)
+  async pcMountain() {
+    await mountain('PC', PC, 'pc', 1);
+  },
+  async pcMountain2() {
+    await mountain('PC', PC, 'pc', 2);
+  },
+  async phoneMountain() {
+    await mountain('폰', PHONE, 'phone');
   },
 
   // M4: 소리(켜짐·끄기·저장), RPM 막대, 미니맵, 점프 거리, 교통 차량 (PC 높음 + 폰 낮음)
@@ -502,7 +576,7 @@ const scenarios = {
     await shot(page, 'pc-30-result-cars', { freeze: false });
     await page.click('#btn-garage');
     await frames(page, 2);
-    check('차: 결과 화면에서 차 바꾸기', (await page.isVisible('#start')) && !(await page.isVisible('#result')) && !(await page.isVisible('#hud')) && (await state(page)).phase === 'ready', await page.textContent('#best-record'));
+    check('차: 결과 화면에서 차·코스 바꾸기', (await page.isVisible('#start')) && !(await page.isVisible('#result')) && !(await page.isVisible('#hud')) && (await state(page)).phase === 'ready', await page.textContent('#best-record'));
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
@@ -519,7 +593,7 @@ const scenarios = {
       await page.tap('#car-next');
       await frames(page, 2);
       const bad = await page.evaluate(() => {
-        const ids = ['.garage-title h1', '#start-status', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
+        const ids = ['.garage-title h1', '#start-status', '#course-pick', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
         const r = ids.map((q) => [q, document.querySelector(q).getBoundingClientRect()]);
         const out = r.filter(([, a]) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight).map(([q]) => `${q} 화면 밖`);
         for (let i = 0; i < r.length; i++) for (let k = i + 1; k < r.length; k++) {
@@ -537,7 +611,7 @@ const scenarios = {
     await page.tap('#btn-start');
     await frames(page, 1);
     check('폰 차: 고른 차로 출발한다', (await state(page)).phase === 'running');
-    // 버튼이 셋(이어 하기·다시 하기·차 바꾸기)인 실패 화면이 가장 작은 폰에도 들어간다
+    // 버튼이 셋(이어 하기·다시 하기·차·코스 바꾸기)인 실패 화면이 가장 작은 폰에도 들어간다
     await page.setViewportSize({ width: 667, height: 375 });
     await page.evaluate(() => (window.__game.setTimeScale(0), window.__game.setBot(true)));
     await runUntil(page, 'car.distance > g.course.jump.lip + 200');

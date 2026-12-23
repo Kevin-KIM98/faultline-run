@@ -112,3 +112,61 @@ export function signTexture(title, sub) {
   t.anisotropy = 4;
   return t;
 }
+
+// 소나무: 층층이 처진 가지
+export function pineGeometry(rnd) {
+  const trunk = new THREE.CylinderGeometry(0.1, 0.24, 3.4, 5, 1, true).translate(0, 1.5, 0);
+  const crown = [];
+  for (const [y, r, h] of [[3.1, 2.15, 3.6], [5.6, 1.6, 3.4], [7.9, 1.0, 3.4]]) {
+    const cone = new THREE.ConeGeometry(r, h, 8, 1);
+    const p = cone.attributes.position;
+    // 아래 테두리를 들쭉날쭉하게: 하나 걸러 처지고 들어간다
+    for (let i = 0; i < p.count; i++) {
+      if (p.getY(i) > 0 || Math.hypot(p.getX(i), p.getZ(i)) < 0.1) continue;
+      const k = Math.round((Math.atan2(p.getZ(i), p.getX(i)) / (Math.PI * 2)) * 8 + 8) % 8;
+      const f = k % 2 ? 0.72 : 1.08;
+      p.setXYZ(i, p.getX(i) * f, p.getY(i) - (k % 2 ? -0.25 : 0.3), p.getZ(i) * f);
+    }
+    const flat = cone.toNonIndexed().rotateY(rnd() * 3).translate((rnd() - 0.5) * 0.2, y, (rnd() - 0.5) * 0.2);
+    flat.computeVertexNormals();
+    crown.push(flat);
+  }
+  return { trunk, crown: mergeGeometries(crown) };
+}
+
+// 타 버린 나무: 줄기와 가지 몇 개
+export function deadTreeGeometry(rnd) {
+  const parts = [new THREE.CylinderGeometry(0.06, 0.24, 6.2, 5).translate(0, 3.0, 0)];
+  for (let i = 0; i < 7; i++) {
+    const len = 1.9 - i * 0.18;
+    parts.push(new THREE.CylinderGeometry(0.02, 0.06, len, 4).translate(0, len / 2, 0).rotateZ(0.9 + rnd() * 0.4).rotateY(i * 2.4 + rnd()).translate(0, 2.0 + i * 0.55, 0));
+  }
+  return mergeGeometries(parts);
+}
+
+// 길을 막고 누운 소나무. 길이 len, 굵기는 충돌 크기 안에 든다
+export function fallenPine(rnd, len) {
+  const wood = [new THREE.CylinderGeometry(0.3, 0.48, len, 9).rotateZ(Math.PI / 2).translate(0, 0.52, 0)];
+  // 뿌리 쪽 밑동
+  for (let i = 0; i < 6; i++) wood.push(new THREE.CylinderGeometry(0.03, 0.13, 0.8, 4).translate(0, 0.55, 0).rotateX((i / 6) * 6.28 + rnd() * 0.4).translate(len / 2 - 0.12, 0.62, 0));
+  const green = [];
+  const rows = Math.round(len * 1.5);
+  for (let i = 0; i < rows; i++) {
+    const t = (i + 0.5) / rows; // 0 = 우듬지, 1 = 밑동
+    const x = -len / 2 + 0.3 + t * (len - 1.3);
+    for (let k = 0; k < 4; k++) {
+      const h = (0.75 + 0.55 * t) * (0.8 + rnd() * 0.4);
+      const a = -1.45 + k * 0.97 + (rnd() - 0.5) * 0.5; // 위쪽 반원으로 뻗은 가지
+      const cone = new THREE.ConeGeometry(0.26 + 0.1 * rnd(), h, 5).toNonIndexed();
+      cone.translate(0, h / 2 + 0.15, 0).rotateZ(0.55).rotateX(a);
+      cone.computeVertexNormals();
+      green.push(cone.translate(x + (rnd() - 0.5) * 0.3, 0.55, 0));
+    }
+  }
+  return { wood: mergeGeometries(wood), green: mergeGeometries(green) };
+}
+
+// 바위: 철근 없는 자연석 덩어리
+export function boulder(rnd) {
+  return mergeGeometries([chunk(rnd, 3.0, 2.7, 2.9, 2).translate(0, 1.25, 0), chunk(rnd, 1.3, 0.9, 1.2).translate(1.0, 0.4, 0.9), chunk(rnd, 1.0, 0.7, 1.0).translate(-1.1, 0.3, 0.7)]);
+}

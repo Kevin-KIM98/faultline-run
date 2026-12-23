@@ -32,7 +32,7 @@ void main() {
 }
 `;
 
-export function createSpray(scene, capacity, shared) {
+export function createSpray(scene, capacity, shared, color) {
   const pos = new Float32Array(capacity * 3);
   const age = new Float32Array(capacity).fill(1);
   const size = new Float32Array(capacity);
@@ -51,7 +51,7 @@ export function createSpray(scene, capacity, shared) {
       uBend: shared.uBend,
       uShow: { value: new THREE.Vector2(-1e9, 1e9) },
       uHide: { value: new THREE.Vector2(1e9, 1e9) },
-      uColor: { value: new THREE.Color(1.05, 0.82, 0.6) }, // 역광을 받아 금빛으로 빛나는 물
+      uColor: { value: new THREE.Color(...color) },
       uOpacity: { value: 0.3 },
     },
     transparent: true,

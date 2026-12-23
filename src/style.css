@@ -936,3 +936,14 @@ body[data-cine='finish'] #touch {
 #pause .result-buttons {
   margin-top: 18px;
 }
+
+/* ── 코스 고르기 ───────────────── */
+.course-pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: clamp(6px, 1.8vh, 14px);
+}
+.course-pick .seg {
+  padding: 8px 14px;
+}

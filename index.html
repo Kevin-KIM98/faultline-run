@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#120c0a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>FAULTLINE RUN — M5 시험판</title>
+    <title>FAULTLINE RUN — 코스 2 시험판</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./src/style.css" />
     <script type="importmap">
@@ -26,7 +26,7 @@
     <!-- 주행 화면 표시 -->
     <div id="hud" hidden>
       <div class="hud-top-left">
-        <span class="badge">M5 시험판</span>
+        <span class="badge">코스 2 시험판</span>
         <span id="fps" class="fps">-- fps</span>
       </div>
       <div class="hud-top-right">
@@ -95,7 +95,7 @@
         <div class="result-buttons">
           <button id="btn-continue" type="button" class="start-btn" hidden>이어 하기</button>
           <button id="btn-retry" type="button" class="start-btn">다시 하기</button>
-          <button id="btn-garage" type="button" class="start-btn ghost">차 바꾸기</button>
+          <button id="btn-garage" type="button" class="start-btn ghost">차·코스 바꾸기</button>
         </div>
         <p class="hint" id="result-hint"></p>
         <p class="hint perf" id="result-perf"></p>
@@ -110,7 +110,7 @@
         <div class="result-buttons">
           <button id="btn-resume" type="button" class="start-btn">계속하기</button>
           <button id="btn-restart" type="button" class="start-btn ghost">처음부터</button>
-          <button id="btn-pause-garage" type="button" class="start-btn ghost">차 바꾸기</button>
+          <button id="btn-pause-garage" type="button" class="start-btn ghost">차·코스 바꾸기</button>
         </div>
       </div>
     </div>
@@ -118,9 +118,10 @@
     <!-- 시작 화면: 왼쪽은 세워 둔 차, 오른쪽은 고르기 -->
     <div id="start" class="overlay garage">
       <div class="garage-title">
-        <p class="kicker">M5 시험판</p>
+        <p class="kicker">코스 2 시험판</p>
         <h1>FAULTLINE RUN</h1>
         <p class="lead" id="start-status">불러오는 중…</p>
+        <div class="course-pick" id="course-pick" role="group" aria-label="코스"></div>
       </div>
       <button id="car-prev" type="button" class="car-arrow car-prev" aria-label="이전 차">◀</button>
       <button id="car-next" type="button" class="car-arrow car-next" aria-label="다음 차">▶</button>
