@@ -34,6 +34,8 @@ uniform float uCityEnd;
 uniform sampler2D uNoise;
 uniform vec3 uFlat;
 uniform float uSnow;
+uniform vec3 uCap;
+uniform vec3 uGlow;
 varying vec3 vWorld;
 varying vec3 vPos;
 varying vec3 vN;
@@ -51,6 +53,12 @@ void main() {
   vec3 toP = vPos - cameraPosition;
   float dist = length(toP);
   vec3 V = toP / dist;
+  #ifdef WATER
+    // 잔물결: 멀어질수록 잔잔해 보인다
+    vec4 w0 = texture2D(uNoise, vWorld.xz / 30.0);
+    vec4 w1 = texture2D(uNoise, vWorld.zx / 7.5);
+    N = normalize(vec3((w0.r + w1.g - 1.0) * 0.32, 1.0, (w0.b + w1.r - 1.0) * 0.32));
+  #endif
   vec3 light = mix(AMB_LOW, AMB_HIGH, clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) + uSunColor * max(dot(N, uSunDir), 0.0);
   vec3 base = uColor * vTint;
   #ifdef GRAIN
@@ -68,7 +76,17 @@ void main() {
     base = mix(base, uFlat * (0.55 + 0.9 * g1), lie);
     base = mix(base, vec3(0.62, 0.68, 0.78), smoothstep(uSnow, uSnow + 22.0, vWorld.y + rough_ * 40.0) * smoothstep(0.35, 0.7, N.y));
   #endif
+  #ifdef CAPPED
+    float lay = N.y;
+    #ifdef GRAIN
+      lay += (g1 * 0.6 + g2 * 0.4 - 0.5) * 1.1; // 얼룩덜룩하게 쌓인다
+    #endif
+    base = mix(base, uCap, smoothstep(0.32, 0.58, lay)); // 위를 보는 면에 쌓인 눈
+  #endif
   vec3 col = base * light;
+  #ifdef GLOWS
+    col += uGlow * (0.35 + 0.65 * pow(1.0 - abs(dot(N, V)), 2.0)); // 속에서 비치는 빛
+  #endif
   #ifdef LAVA
     // 식어 굳은 바위 사이로 갈라져 보이는 용암. 길에서 4m 안에는 없다 (장애물과 헷갈리지 않게)
     float vein = 1.0 - smoothstep(0.0, 0.045, abs(g1 * 0.75 + g2 * 0.25 - 0.5));
@@ -86,6 +104,9 @@ void main() {
   vec3 R = reflect(V, N);
   R.y = abs(R.y);
   col = mix(col, min(skyColor(R), vec3(1.3)), F); // 해 원반이 그대로 비치지 않게 밝기를 누른다
+  #ifdef WATER
+    col += min(uSunColor, vec3(1.6)) * pow(max(dot(R, uSunDir), 0.0), 90.0) * 1.8; // 부서지는 햇빛·달빛
+  #endif
   col = applyFog(col, V, dist);
   gl_FragColor = vec4(col, 1.0);
 }
@@ -151,12 +172,12 @@ export function rangeUniforms(shared, options = {}) {
   };
 }
 
-// options: { show, hide, side, offset(노면에 붙는 판의 깜빡임 방지), grain, terrain: { flat(완만한 곳의 색), snow(눈이 시작되는 높이) }, lava(1 = 길가 벌판, 2 = 강) }
+// options: { show, hide, side, offset(노면에 붙는 판의 깜빡임 방지), grain, terrain: { flat(완만한 곳의 색), snow(눈이 시작되는 높이) }, lava(1 = 길가 벌판, 2 = 강), water(잔물결), cap(위에 쌓인 눈의 색), glow([r, g, b] 속에서 비치는 빛) }
 export function propMaterial(shared, color, gloss = 0, options = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: PROP_VERT,
     fragmentShader: PROP_FRAG,
-    defines: { ...(options.crossings ? { CROSSINGS: 1 } : {}), ...(options.grain ? { GRAIN: options.grain.toFixed(1), GRAIN_AMOUNT: (options.grainAmount ?? 1).toFixed(2) } : {}), ...(options.terrain ? { TERRAIN: 1 } : {}), ...(options.lava ? { LAVA: options.lava } : {}) }, // 무늬 한 번이 되풀이되는 길이(m), 300의 약수
+    defines: { ...(options.crossings ? { CROSSINGS: 1 } : {}), ...(options.grain ? { GRAIN: options.grain.toFixed(1), GRAIN_AMOUNT: (options.grainAmount ?? 1).toFixed(2) } : {}), ...(options.terrain ? { TERRAIN: 1 } : {}), ...(options.lava ? { LAVA: options.lava } : {}), ...(options.water ? { WATER: 1 } : {}), ...(options.cap !== undefined ? { CAPPED: 1 } : {}), ...(options.glow ? { GLOWS: 1 } : {}) }, // 무늬 한 번이 되풀이되는 길이(m), 300의 약수
     side: options.side ?? THREE.FrontSide,
     polygonOffset: !!options.offset,
     polygonOffsetFactor: -2,
@@ -173,6 +194,8 @@ export function propMaterial(shared, color, gloss = 0, options = {}) {
       uCityEnd: { value: options.cityEnd ?? FAR },
       uFlat: { value: new THREE.Color(options.terrain?.flat ?? 0) },
       uSnow: { value: options.terrain?.snow ?? FAR },
+      uCap: { value: new THREE.Color(options.cap ?? 0) },
+      uGlow: { value: new THREE.Color(...(options.glow ?? [0, 0, 0])) },
     },
   });
 }

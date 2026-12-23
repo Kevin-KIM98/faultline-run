@@ -4,14 +4,15 @@ import { SKY_GLSL, mulberry32 } from './shared.js';
 import { propMaterial } from './materials.js';
 import { createBuildings, drawnCount } from './buildings.js';
 import { createStreet } from './street.js';
-import { createMountain } from './mountain.js';
+import { createWilds } from './wilds.js';
 
 const SKY_FRAG = /* glsl */ `
 uniform sampler2D uNoise;
 uniform float uHills;
+uniform sampler2D uRand;
 varying vec3 vDir;
 ${SKY_GLSL}
-#ifdef LOOK_MOUNTAIN
+#ifdef SKY_VOLCANO
 // 재구름 낀 새벽하늘, 멀리서 분출하는 화산과 산줄기 (방향은 해를 기준으로 잡아 커브에서 함께 돈다)
 vec3 mountainSky(vec3 c, vec3 d, float n) {
   float az = atan(d.x * uSunDir.z - d.z * uSunDir.x, dot(d.xz, uSunDir.xz)) + 0.30; // 0 = 화산
@@ -51,6 +52,85 @@ vec3 mountainSky(vec3 c, vec3 d, float n) {
   return c;
 }
 #endif
+#ifdef SKY_STARS
+vec3 stars(vec3 d) {
+  vec2 uv = d.xz / (abs(d.y) + 0.40) * 20.0;
+  vec4 r = texture2D(uRand, (floor(uv) + 0.5) / 64.0);
+  float s = smoothstep(0.11, 0.02, length(fract(uv) - 0.5 - (r.gb - 0.5) * 0.7));
+  return mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.86, 0.72), r.b) * s * step(0.62, r.r) * (0.25 + 1.3 * r.a * r.a) * smoothstep(0.02, 0.22, d.y);
+}
+#endif
+#ifdef SKY_AURORA
+// 휘어 늘어진 빛의 장막 세 겹: 아래는 초록, 위로 갈수록 보라
+vec3 aurora(float az, float y) {
+  vec3 sum = vec3(0.0);
+  for (int i = 0; i < 3; i++) {
+    float k = float(i);
+    float foot = 0.13 + 0.11 * k + 0.34 * (texture2D(uNoise, vec2(az * 0.30 + k * 0.37, 0.15 + k * 0.2)).r - 0.5);
+    float up = y - foot;
+    float ray = 0.25 + 1.2 * smoothstep(0.30, 0.75, texture2D(uNoise, vec2(az * 1.9 + k * 0.4 + up * 0.25, 0.5)).g);
+    float fade = 0.35 + 0.9 * texture2D(uNoise, vec2(az * 0.45 - k * 0.23, 0.8)).b;
+    sum += mix(vec3(0.10, 1.15, 0.52), vec3(0.62, 0.20, 0.95), smoothstep(0.02, 0.26, up)) * smoothstep(-0.02, 0.025, up) * exp(-max(up, 0.0) * 7.0) * ray * fade;
+  }
+  return sum * 0.85;
+}
+#endif
+#ifdef SKY_PLANET
+// 고리 달린 큰 행성
+vec3 planet(vec3 c, float az, float y) {
+  vec2 p = vec2(az + 0.42, asin(clamp(y, -1.0, 1.0)) - 0.27) / 0.135;
+  float r2 = dot(p, p);
+  vec2 q = vec2(p.x * 0.94 + p.y * 0.34, -p.x * 0.34 + p.y * 0.94);
+  float ring = length(vec2(q.x, q.y * 4.6));
+  float band = smoothstep(1.32, 1.36, ring) * smoothstep(2.12, 2.06, ring) * (0.45 + 0.55 * texture2D(uNoise, vec2(ring * 0.55, 0.4)).r) * (1.0 - 0.8 * smoothstep(0.03, 0.0, abs(ring - 1.78)));
+  vec3 ringCol = vec3(0.86, 0.66, 0.52);
+  c = mix(c, ringCol, band * 0.75 * step(0.0, q.y));
+  float on = smoothstep(1.01, 0.985, r2);
+  if (on > 0.0) {
+    vec3 n = vec3(p, sqrt(max(0.0, 1.0 - r2)));
+    float day = smoothstep(-0.15, 0.85, dot(n, normalize(vec3(0.72, 0.18, 0.55))));
+    float stripe = texture2D(uNoise, vec2(q.x * 0.05, q.y * 0.42 + 0.03 * n.z)).r;
+    c = mix(c, mix(vec3(0.62, 0.34, 0.22), vec3(1.0, 0.76, 0.54), smoothstep(0.35, 0.65, stripe)) * (0.10 + 0.95 * day) + vec3(0.10, 0.035, 0.05), on);
+  }
+  return mix(c, ringCol, band * 0.75 * step(q.y, 0.0));
+}
+#endif
+// 자연 코스의 하늘: 별·오로라·행성, 구름, 산줄기 두 겹
+vec3 wildSky(vec3 c, vec3 d, float n) {
+  float az = atan(d.x * uSunDir.z - d.z * uSunDir.x, dot(d.xz, uSunDir.xz)); // 해를 기준으로 잡아 커브에서 함께 돈다
+  #ifdef SKY_STARS
+    c += stars(d);
+  #endif
+  #ifdef SKY_AURORA
+    c += aurora(az, d.y);
+  #endif
+  #ifdef SKY_PLANET
+    c = planet(c, az, d.y);
+  #endif
+  float sd = max(dot(d, uSunDir), 0.0);
+  c = mix(c, mix(CLOUD_BACK, CLOUD_SUN, pow(sd, 3.0)), smoothstep(CLOUD.y, CLOUD.y + 0.22, n) * smoothstep(0.0, 0.10, d.y) * CLOUD.x);
+  if (d.y > 0.30) return c;
+  vec3 haze = fogColor(normalize(vec3(d.x, 0.035, d.z)));
+  float n1 = texture2D(uNoise, vec2(az * 0.40 + 0.1, 0.2)).r;
+  float n2 = texture2D(uNoise, vec2(az * 0.75 + 0.4, 0.7)).g;
+  #if defined(HILLS_MESA)
+    // 꼭대기가 평평한 바위산
+    float w1 = texture2D(uNoise, vec2(az * 1.3, 0.4)).b * 0.10;
+    n1 = 0.10 + 0.42 * smoothstep(0.44, 0.47, n1 + w1) + 0.40 * smoothstep(0.55, 0.58, n1 + w1);
+    n2 = 0.08 + 0.45 * smoothstep(0.50, 0.54, n2 + w1) + 0.35 * smoothstep(0.60, 0.63, n2 + w1);
+  #elif defined(HILLS_JAG)
+    // 뾰족하게 솟은 봉우리
+    float w1 = texture2D(uNoise, vec2(az * 1.7, 0.4)).b;
+    n1 = clamp(1.25 - 3.4 * abs(n1 - 0.52), 0.05, 1.0) * (0.62 + 0.55 * w1);
+    n2 = clamp(1.15 - 3.6 * abs(n2 - 0.50), 0.05, 1.0) * (0.60 + 0.55 * w1);
+  #endif
+  float open_ = smoothstep(0.0, 0.45, abs(az)); // 해 쪽은 낮게 비워 둔다
+  float far = 0.018 + 0.085 * HILL_HIGH * n1 * (0.55 + 0.45 * open_);
+  float near = 0.006 + 0.062 * HILL_HIGH * n2 * (0.25 + 0.75 * open_);
+  c = mix(c, mix(haze, HILL_FAR, 0.62 * smoothstep(0.0, 0.09, d.y)), smoothstep(far + 0.003, far - 0.003, d.y));
+  c = mix(c, mix(haze, HILL_NEAR, 0.66 * smoothstep(0.0, 0.07, d.y)), smoothstep(near + 0.003, near - 0.003, d.y));
+  return c;
+}
 void main() {
   vec3 d = normalize(vDir);
   vec3 c = skyColor(vec3(d.x, max(d.y, 0.0), d.z)); // 커브에서 땅이 비켜난 자리에도 안개색이 보이게
@@ -58,12 +138,17 @@ void main() {
   vec2 uv = d.xz / (abs(d.y) + 0.22);
   float n = texture2D(uNoise, uv * vec2(0.22, 0.07) + vec2(0.1, 0.3)).r * 0.65
           + texture2D(uNoise, uv * vec2(0.6, 0.2)).g * 0.35;
-  #ifdef LOOK_MOUNTAIN
+  #if defined(SKY_VOLCANO)
   c = mountainSky(c, d, n);
+  #elif defined(LOOK_WILD)
+  c = wildSky(c, d, n);
   #else
-  float cloud = smoothstep(0.50, 0.72, n) * smoothstep(0.0, 0.10, d.y) * 0.75;
+  #ifdef SKY_STARS
+  c += stars(d);
+  #endif
+  float cloud = smoothstep(CLOUD.y, CLOUD.y + 0.22, n) * smoothstep(0.0, 0.10, d.y) * CLOUD.x;
   float sd = max(dot(d, uSunDir), 0.0);
-  vec3 cloudCol = mix(vec3(0.40, 0.35, 0.35), vec3(1.25, 0.98, 0.62), pow(sd, 3.0));
+  vec3 cloudCol = mix(CLOUD_BACK, CLOUD_SUN, pow(sd, 3.0));
   c = mix(c, cloudCol, cloud);
   // 해안도로에서 보이는 먼 산줄기 두 겹 (방향은 해를 기준으로 잡아 커브에서 함께 돈다)
   if (uHills > 0.0 && d.y < 0.3) {
@@ -71,8 +156,8 @@ void main() {
     float far = 0.035 + 0.13 * exp(-pow((az + 0.34) / 0.30, 2.0)) + 0.06 * exp(-pow((az - 0.55) / 0.35, 2.0)) + 0.045 * texture2D(uNoise, vec2(az * 0.35, 0.2)).r;
     float near = 0.012 + 0.05 * exp(-pow((az - 0.95) / 0.4, 2.0)) + 0.055 * texture2D(uNoise, vec2(az * 0.6 + 0.4, 0.7)).g * smoothstep(0.1, 0.7, abs(az));
     vec3 haze = skyColor(normalize(vec3(d.x, 0.03, d.z)));
-    c = mix(c, mix(haze, vec3(0.30, 0.22, 0.14), 0.42), uHills * smoothstep(far + 0.003, far - 0.003, d.y));
-    c = mix(c, mix(haze, vec3(0.16, 0.13, 0.09), 0.62), uHills * smoothstep(near + 0.003, near - 0.003, d.y));
+    c = mix(c, mix(haze, COAST_FAR, 0.42), uHills * smoothstep(far + 0.003, far - 0.003, d.y));
+    c = mix(c, mix(haze, COAST_NEAR, 0.62), uHills * smoothstep(near + 0.003, near - 0.003, d.y));
   }
   #endif
   #ifdef ENV_BAKE
@@ -92,15 +177,14 @@ void main() {
 `;
 
 // ranges: { gap: [끊긴 도로 시작, 끝], cityEnd: 건물이 끝나는 거리, tunnelStart }
-export function createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look }) {
-  const mountain = !!look.mountain;
+export function createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look, wildsCfg }) {
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
 
   // ── 하늘
   const skyMat = new THREE.ShaderMaterial({
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
-    uniforms: { uSunDir: shared.uSunDir, uNoise: { value: noiseTex }, uHills: { value: 0 } },
+    uniforms: { uSunDir: shared.uSunDir, uNoise: { value: noiseTex }, uHills: { value: 0 }, uRand: { value: randTex } },
     side: THREE.BackSide,
     depthWrite: false,
   });
@@ -115,6 +199,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   const envMat = skyMat.clone();
   envMat.uniforms.uSunDir = shared.uSunDir;
   envMat.uniforms.uNoise = { value: noiseTex };
+  envMat.uniforms.uRand = { value: randTex };
   envMat.defines = { ENV_BAKE: 1 };
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), envMat));
   // 양옆 건물과 젖은 노면: 차 옆면에 거리가 비친다 (밝은 띠 = 창문 줄)
@@ -126,16 +211,16 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
     envParts.push(m);
   };
   envBox(180, 0.5, 180, 0, -2, 0, 0.05, 0.045, 0.045);
-  if (mountain) {
-    // 산길: 양옆의 어두운 비탈과 숲
-    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) envBox(6, 7 + rndEnv() * (s < 0 ? 18 : 8), 10, s * (17 + rndEnv() * 5), 1, -48 + i * 12, 0.035, 0.045, 0.05);
+  if (look.wild) {
+    // 산길: 양옆의 비탈과 숲
+    for (const s of [-1, 1]) for (let i = 0; i < 9; i++) envBox(6, 7 + rndEnv() * (s < 0 ? 18 : 8), 10, s * (17 + rndEnv() * 5), 1, -48 + i * 12, ...look.slope.map((v) => v * 0.8));
   } else for (const s of [-1, 1]) {
     for (let i = 0; i < 7; i++) {
       const h = 9 + rndEnv() * 16;
       const z = -48 + i * 16;
-      envBox(6, h, 14.5, s * 21, h / 2 - 2, z, 0.17, 0.12, 0.09);
-      for (let k = 0; k < 3; k++) envBox(0.2, 0.7, 12, s * 17.9, 3 + k * 3.4, z, 0.75, 0.5, 0.26);
-      envBox(0.2, 1.6, 12, s * 17.8, -0.4, z, 0.95, 0.62, 0.36);
+      envBox(6, h, 14.5, s * 21, h / 2 - 2, z, ...look.envCity.wall);
+      for (let k = 0; k < 3; k++) envBox(0.2, 0.7, 12, s * 17.9, 3 + k * 3.4, z, ...look.envCity.window);
+      envBox(0.2, 1.6, 12, s * 17.8, -0.4, z, ...look.envCity.shop);
     }
   }
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -152,8 +237,8 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   scene.add(sun);
   scene.add(new THREE.HemisphereLight(...look.carSky));
 
-  if (mountain) {
-    const scenery = createMountain({ scene, track, shared, course });
+  if (look.wild) {
+    const scenery = createWilds({ scene, track, shared, course, look, cfg: wildsCfg });
     return {
       sky,
       followers: new THREE.Group(), // 반사에서 숨길 땅이 따로 없다
@@ -194,7 +279,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   followers.traverse((o) => ((o.frustumCulled = false), (o.renderOrder = 5))); // 땅은 도로·건물 다음에
 
   const buildings = createBuildings({ scene, track, shared, noiseTex, randTex, ranges });
-  const street = createStreet({ scene, track, shared, ranges, crackedM });
+  const street = createStreet({ scene, track, shared, ranges, crackedM, globe: look.globe });
 
   return {
     sky,

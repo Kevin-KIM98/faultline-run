@@ -6,7 +6,7 @@ import { mergeGeometries } from './mergeGeo.js';
 import { chunk, signTexture, treeGeometry } from './props.js';
 import { CHUNKS, drawnCount } from './buildings.js';
 
-export function createStreet({ scene, track, shared, ranges, crackedM }) {
+export function createStreet({ scene, track, shared, ranges, crackedM, globe: globeColor }) {
   const L = track.loopLengthM;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
   const dummy = new THREE.Object3D();
@@ -51,7 +51,7 @@ export function createStreet({ scene, track, shared, ranges, crackedM }) {
   ]);
   instanced(pole, propMaterial(shared, 0x23241f, 0.3, lampRange), lampSpots, [-1e9, ranges.tunnelStart]);
   const globe = mergeGeometries([-0.5, 0.5].map((x) => new THREE.SphereGeometry(0.21, 8, 5).translate(x, H - 0.1, 0)));
-  instanced(globe, emitMaterial(shared, new THREE.Color(2.1, 1.85, 1.4), lampRange), lampSpots, [-1e9, ranges.tunnelStart]);
+  instanced(globe, emitMaterial(shared, new THREE.Color(...globeColor), lampRange), lampSpots, [-1e9, ranges.tunnelStart]);
 
   // ── 사거리: 신호등 기둥과 길 이름판
   const signalGeo = [];

@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { createGame, createBot, starsFor } from './game.js';
 import { createCarModel } from './carModel.js';
 import { buildCarConfig, carStats } from './cars.js';
-import { buildCourseConfig } from './courses.js';
+import { buildCourseConfig, buildCourseVfx } from './courses.js';
+import { setupCoursePicker } from './coursePicker.js';
+import { createWeather } from './weather.js';
 import { createWorld } from './world.js';
 import { createRoad } from './road.js';
 import { createCourseView } from './courseView.js';
@@ -58,7 +60,7 @@ const store = {
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [baseCar, carList, track, quality, baseCourse, courseList, controls, vfxCfg, audioCfg] = await Promise.all(['car', 'cars', 'track', 'quality', 'course', 'courses', 'controls', 'vfx', 'audio'].map(loadJson));
+  const [baseCar, carList, track, quality, baseCourse, courseList, controls, baseVfx, audioCfg, scenery] = await Promise.all(['car', 'cars', 'track', 'quality', 'course', 'courses', 'controls', 'vfx', 'audio', 'scenery'].map(loadJson));
   const carCfgs = carList.cars.map((entry) => buildCarConfig(baseCar, entry));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -68,28 +70,19 @@ async function boot() {
   const courseEntry = courseList.courses.find((c) => c.id === wanted) || courseList.courses.find((c) => c.id === courseList.default);
   const courseCfg = buildCourseConfig(baseCourse, courseEntry);
   const look = setLook(courseEntry.look.scene); // 재질을 만들기 전에
-  const bestKey = courseEntry.id === courseList.default ? BEST_KEY : `${BEST_KEY}.${courseEntry.id}`;
-  for (const c of courseList.courses) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'seg';
-    b.dataset.course = c.id;
-    b.textContent = c.name;
-    b.classList.toggle('on', c === courseEntry);
-    b.setAttribute('aria-pressed', c === courseEntry);
-    b.addEventListener('click', () => {
-      if (c === courseEntry) return;
-      store.set(COURSE_KEY, c.id);
-      const url = new URL(location.href);
-      if (store.get(COURSE_KEY) === c.id) url.searchParams.delete('course');
-      else url.searchParams.set('course', c.id); // 저장이 막힌 브라우저
-      startBtn.disabled = true;
-      statusEl.textContent = '코스를 바꾸는 중…';
-      history.replaceState(null, '', url);
-      location.reload();
-    });
-    document.getElementById('course-pick').appendChild(b);
-  }
+  const vfxCfg = buildCourseVfx(baseVfx, courseEntry, courseCfg, courseEntry.id === courseList.default);
+  const bestKeyOf = (id) => (id === courseList.default ? BEST_KEY : `${BEST_KEY}.${id}`);
+  const bestKey = bestKeyOf(courseEntry.id);
+  setupCoursePicker({ courses: courseList.courses, current: courseEntry, bestKeyOf, store, baseLengthM: baseCourse.lengthM, onPick(c) {
+    store.set(COURSE_KEY, c.id);
+    const url = new URL(location.href);
+    if (store.get(COURSE_KEY) === c.id) url.searchParams.delete('course');
+    else url.searchParams.set('course', c.id); // 저장이 막힌 브라우저
+    startBtn.disabled = true;
+    statusEl.textContent = '코스를 바꾸는 중…';
+    history.replaceState(null, '', url);
+    location.reload();
+  } });
   let qualityName = params.get('q') || store.get(STORE_KEY) || (isMobile ? quality.default.mobile : quality.default.desktop);
   if (!quality.levels[qualityName]) qualityName = quality.default.desktop;
 
@@ -108,23 +101,23 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 2600);
 
-  const sunBase = new THREE.Vector3().fromArray(track.sunDirection).normalize();
+  const sunBase = new THREE.Vector3().fromArray(look.sunDir || track.sunDirection).normalize();
   const shared = {
     uSunDir: { value: sunBase.clone() },
-    uFogDensity: { value: track.fogDensity },
+    uFogDensity: { value: track.fogDensity * look.fogScale },
     uSunColor: { value: new THREE.Color(...look.sun) },
     uBend: { value: new THREE.Vector4(0, 0, 0, 0) }, // (휨 세기, 차 z, 되감기 기준 거리, -)
   };
-  scene.fog = new THREE.FogExp2(new THREE.Color(...look.fogCap), track.fogDensity);
-  const ranges = { gap: [course.jump.lip, course.jump.gapEnd], cityEnd: look.mountain ? -1e9 : courseCfg.sections[4].startM, // 산에는 건물과 사거리가 없다
+  scene.fog = new THREE.FogExp2(new THREE.Color(...look.fogCap), track.fogDensity * look.fogScale);
+  const ranges = { gap: [course.jump.lip, course.jump.gapEnd], cityEnd: look.wild ? -1e9 : courseCfg.sections[4].startM, // 자연 코스에는 건물과 사거리가 없다
     tunnelStart: courseCfg.sections[5].startM };
 
   const noiseTex = makeNoiseTexture(renderer);
   const randTex = makeRandomTexture();
   shared.uNoise = { value: noiseTex };
   const post = createPost(renderer, scene, camera);
-  const crackedM = [courseCfg.sections[look.mountain ? 2 : 1].startM, course.jump.lip];
-  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look });
+  const crackedM = [courseCfg.sections[look.wild ? 2 : 1].startM, course.jump.lip];
+  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look, wildsCfg: scenery });
   const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM, slabTex: makeSlabTexture(renderer), lampColor: look.lamps });
   scene.add(road.mesh, road.sideMesh);
   const view = createCourseView({ scene, shared, track, game, billowCount: vfxCfg.wall.billows, scenery: courseEntry.look, look });
@@ -150,6 +143,7 @@ async function boot() {
   const maxSpray = Math.max(...Object.values(quality.levels).map((l) => l.sprayMax));
   const spray = createSpray(scene, maxSpray, shared, look.spray);
   const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
+  const weather = createWeather({ scene, cfg: look.weather, capacity: Math.max(...Object.values(quality.levels).map((l) => l.weatherMax)), tunnelStart: ranges.tunnelStart });
   const chase = createChaseCamera(camera);
   const cine = createCineCamera(camera, vfxCfg.cine);
   const director = createDirector(vfxCfg.cine, course.jump, courseCfg.jump.gravityMs2);
@@ -157,7 +151,7 @@ async function boot() {
   const engine = createEngine(car, audioCfg.engine);
   const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off' });
   const fx = createEffects({
-    cfg: { ...vfxCfg, ...courseEntry.look.vfx },
+    cfg: vfxCfg,
     vfx,
     shards: { burst: (o) => shards.burst({ ...o, z: -(o.d - base) }) },
     game,
@@ -188,6 +182,7 @@ async function boot() {
     redraw = true;
     if (q.reflection === 'realtime') road.resize(w * pr * q.reflectionScale, h * pr * q.reflectionScale);
     spray.setViewportHeight(h * pr);
+    weather.setViewportHeight(h * pr);
   }
   function applyQuality(name) {
     qualityName = name;
@@ -199,6 +194,7 @@ async function boot() {
     spray.setMax(q.sprayMax);
     shards.setQuality(q);
     vfx.setMax(q.smokeMax);
+    weather.setMax(q.weatherMax);
     fx.setQuality(q);
     layout();
     hud.setQualityLabel(q.label);
@@ -405,6 +401,7 @@ async function boot() {
   document.getElementById('btn-retry').addEventListener('click', restart);
   document.getElementById('btn-continue').addEventListener('click', continueRun);
   addEventListener('keydown', (e) => {
+    if (!$('courses').hidden) return; // 코스 고르기 창이 열려 있다
     if (!$('start').hidden) {
       if (e.code === 'ArrowLeft') stepCar(-1);
       else if (e.code === 'ArrowRight') stepCar(1);
@@ -585,8 +582,9 @@ async function boot() {
       wheels[i].push = car.drifting ? -Math.sign(car.slip) * 3.5 : 0;
     }
     spray.update(dt, wheels, car.speed, car.lateralVel);
+    weather.update(started ? vfx.clock : time, car.speed, d);
 
-    road.renderReflection(renderer, scene, camera, [spray.points, model.shadow, world.followers]);
+    road.renderReflection(renderer, scene, camera, [spray.points, weather.object, model.shadow, world.followers]);
     carPos.set(car.x, 0.6 + Math.max(car.y, -6), carZ);
     // 화면이 빨려 들어가는 점: 평소엔 길 앞, 연출 카메라일 때는 차
     if (shot || !started) aheadPos.copy(carPos);

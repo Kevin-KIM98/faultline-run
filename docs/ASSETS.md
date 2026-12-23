@@ -20,6 +20,9 @@
 | jump_ramp, chasm | 3D | 경사판·줄무늬, 바위와 철근이 드러난 절단면 | 완료 (코드) | - |
 | coast_sea, coast_cliff, guardrail, palm, hills | 3D | 바다 판, 바위 결 절벽, 휘어진 야자수, 먼 산줄기 | 완료 (코드) | - |
 | mountain_terrain, pine, dead_tree, log, boulder, lava, volcano, bridge_tower | 3D·셰이더 | 코스 2: 산비탈 지형, 소나무, 탄 나무, 쓰러진 나무, 바위, 용암, 먼 화산, 끊긴 다리의 탑 (`src/mountain.js`, `src/props.js`, `src/world.js`) | 완료 (코드) | - |
+| wilds: broad_tree, bush, fern, cactus, rock_pillar, ice_shard, crystal, rock_arch, lighthouse, lantern, neon_gate | 3D | 코스 3~12의 나무·바위·얼음·등대·네온 문 (`src/props.js`, `src/wilds.js`, `src/courseView.js`) | 완료 (코드) | - |
+| weather | 입자 | 비·눈·꽃잎·낙엽·모래먼지 (`src/weather.js`) | 완료 (코드) | - |
+| course_thumb ×12 | 사진 | 게임 화면을 직접 찍은 작은 사진 (`assets/courses/*.jpg`, `tools/thumbs.mjs`) | 완료 (자체 제작) | - |
 | tunnel, finish_gate, road_sign | 3D | 둥근 천장, 돌테 입구, 표지판(글자는 기기 글꼴로 그림), 빛나는 문 | 완료 (코드) | - |
 | ui_hud | 화면 | HTML·CSS (진행 막대, 내구도, 결과·멈춤 화면) | 완료 (코드) | - |
 | sfx_engine, sfx_wind, sfx_tire, sfx_* (충돌·폭발·붕괴 등 14종) | 소리 | 코드로 합성 (`src/synth.js`), 음원 파일 없음 | 완료 (코드) | - |
@@ -31,4 +34,4 @@
 |---|---|---|---|
 | Three.js r188 | `vendor/three/` | MIT (`vendor/three/LICENSE`) | npm `three@0.188.0`의 build 2개 + 후처리 예제 8개 파일. 수정 없음 |
 
-이미지·모델·음원·글꼴 파일은 하나도 없다 (전부 코드 생성). 글꼴은 기기 기본 글꼴을 쓴다.
+외부에서 가져온 이미지·모델·음원·글꼴은 하나도 없다. 이미지는 게임 화면을 직접 찍은 코스 사진 12장뿐이고 나머지는 전부 코드로 만든다. 글꼴은 기기 기본 글꼴을 쓴다.

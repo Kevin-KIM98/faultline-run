@@ -58,6 +58,411 @@
           "roadsideBlast": { "everyM": 85, "fromM": 1830, "toM": 2460, "aheadM": 120, "sideM": 14, "fire": 22, "smoke": 14, "flash": 0.14, "shake": 0.25 }
         }
       }
+    },
+    {
+      "id": "neon",
+      "name": "네온 나이트",
+      "goal": "네온 불빛의 밤 도시를 가로질러 4.3km 앞 해저 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4300,
+        "seed": 43010,
+        "sections": [
+          { "id": "open", "name": "네온 거리", "startM": 0, "endM": 850 },
+          { "id": "ruin", "name": "무너지는 빌딩가", "startM": 850, "endM": 1850 },
+          { "id": "blast", "name": "폭발 대로", "startM": 1850, "endM": 2550 },
+          { "id": "gap", "name": "끊긴 고가", "startM": 2550, "endM": 2850 },
+          { "id": "edge", "name": "항구 도로", "startM": 2850, "endM": 3900 },
+          { "id": "tunnel", "name": "해저 터널", "startM": 3900, "endM": 4300 }
+        ],
+        "jump": { "lipM": 2600 },
+        "curves": [
+          { "startM": 330, "endM": 600, "radiusM": 900, "dir": 1 },
+          { "startM": 1050, "endM": 1330, "radiusM": 850, "dir": -1 },
+          { "startM": 2900, "endM": 3140, "radiusM": 400, "dir": -1 },
+          { "startM": 3200, "endM": 3420, "radiusM": 380, "dir": 1 },
+          { "startM": 3480, "endM": 3720, "radiusM": 430, "dir": -1 }
+        ],
+        "checkpoint": { "atM": 2100 },
+        "stars": { "twoStarSec": 64, "threeStarSec": 62 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 740, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 895, "toM": 1820, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "debris_small": 0.36, "crack": 0.18, "debris_big": 0.2, "falling": 0.26 } },
+          "blast": { "fromM": 1900, "toM": 2475, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2850, "toM": 3860, "rowGapM": [122, 154], "maxBlocked": 2, "types": { "hole": 0.5, "debris_small": 0.5 } }
+        }
+      },
+      "look": {
+        "scene": "neon",
+        "tunnelSign": ["해저 터널", "HARBOR TUNNEL"],
+        "signs": [[420, "대피로 직진", "ESCAPE ROUTE"], [1290, "대피로 직진", "ESCAPE ROUTE"], [3300, "해저 터널", "600 m"], [3650, "해저 터널", "250 m"]],
+        "blastWord": "폭발"
+      }
+    },
+    {
+      "id": "canyon",
+      "name": "붉은 협곡",
+      "goal": "모래폭풍이 몰려옵니다. 협곡을 지나 4.5km 앞 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4500,
+        "seed": 45007,
+        "sections": [
+          { "id": "open", "name": "사막 직선로", "startM": 0, "endM": 900 },
+          { "id": "ruin", "name": "바위 기둥 길", "startM": 900, "endM": 1900 },
+          { "id": "blast", "name": "폭파 구역", "startM": 1900, "endM": 2550 },
+          { "id": "gap", "name": "끊긴 협곡", "startM": 2550, "endM": 2850 },
+          { "id": "edge", "name": "협곡 벼랑길", "startM": 2850, "endM": 4100 },
+          { "id": "tunnel", "name": "협곡 터널", "startM": 4100, "endM": 4500 }
+        ],
+        "jump": { "lipM": 2620 },
+        "curves": [
+          { "startM": 300, "endM": 620, "radiusM": 650, "dir": 1 },
+          { "startM": 980, "endM": 1260, "radiusM": 560, "dir": -1 },
+          { "startM": 1380, "endM": 1680, "radiusM": 520, "dir": 1 },
+          { "startM": 2920, "endM": 3160, "radiusM": 380, "dir": -1 },
+          { "startM": 3230, "endM": 3480, "radiusM": 360, "dir": 1 },
+          { "startM": 3560, "endM": 3800, "radiusM": 400, "dir": -1 },
+          { "startM": 3850, "endM": 4060, "radiusM": 420, "dir": 1 }
+        ],
+        "checkpoint": { "atM": 2120 },
+        "stars": { "twoStarSec": 66, "threeStarSec": 64 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 790, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 945, "toM": 1870, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "falling": 0.36, "debris_big": 0.24, "debris_small": 0.4 } },
+          "blast": { "fromM": 1950, "toM": 2495, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2870, "toM": 4060, "rowGapM": [122, 154], "maxBlocked": 2, "types": { "hole": 0.46, "debris_small": 0.34, "debris_big": 0.2 } }
+        }
+      },
+      "look": {
+        "scene": "canyon",
+        "tunnelSign": ["협곡 터널", "CANYON TUNNEL"],
+        "signs": [[420, "낙석 주의", "FALLING ROCKS"], [1340, "낙석 주의", "FALLING ROCKS"], [3500, "협곡 터널", "600 m"], [3850, "협곡 터널", "250 m"]],
+        "blastWord": "폭파"
+      }
+    },
+    {
+      "id": "snow",
+      "name": "설산 대탈주",
+      "goal": "눈사태가 뒤쫓아 옵니다. 설산을 넘어 4.4km 앞 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4400,
+        "seed": 44007,
+        "sections": [
+          { "id": "open", "name": "눈 덮인 숲", "startM": 0, "endM": 800 },
+          { "id": "ruin", "name": "눈사태 비탈", "startM": 800, "endM": 1850 },
+          { "id": "blast", "name": "얼음 분출 지대", "startM": 1850, "endM": 2500 },
+          { "id": "gap", "name": "끊긴 설교", "startM": 2500, "endM": 2800 },
+          { "id": "edge", "name": "빙벽길", "startM": 2800, "endM": 4000 },
+          { "id": "tunnel", "name": "설산 터널", "startM": 4000, "endM": 4400 }
+        ],
+        "jump": { "lipM": 2560 },
+        "curves": [
+          { "startM": 260, "endM": 540, "radiusM": 680, "dir": -1 },
+          { "startM": 880, "endM": 1150, "radiusM": 580, "dir": 1 },
+          { "startM": 1230, "endM": 1500, "radiusM": 560, "dir": -1 },
+          { "startM": 1560, "endM": 1800, "radiusM": 620, "dir": 1 },
+          { "startM": 2860, "endM": 3090, "radiusM": 390, "dir": -1 },
+          { "startM": 3150, "endM": 3390, "radiusM": 370, "dir": 1 },
+          { "startM": 3460, "endM": 3690, "radiusM": 390, "dir": -1 },
+          { "startM": 3740, "endM": 3950, "radiusM": 420, "dir": 1 }
+        ],
+        "checkpoint": { "atM": 2060 },
+        "stars": { "twoStarSec": 65, "threeStarSec": 63 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 690, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 845, "toM": 1820, "rowGapM": [108, 140], "maxBlocked": 2, "types": { "falling": 0.32, "log": 0.22, "debris_small": 0.46 } },
+          "blast": { "fromM": 1900, "toM": 2435, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2810, "toM": 3960, "rowGapM": [130, 162], "maxBlocked": 2, "types": { "hole": 0.42, "debris_small": 0.42, "log": 0.16 } }
+        }
+      },
+      "look": {
+        "scene": "snow",
+        "tunnelSign": ["설산 터널", "SNOW TUNNEL"],
+        "signs": [[420, "눈사태 주의", "AVALANCHE"], [1240, "눈사태 주의", "AVALANCHE"], [3400, "설산 터널", "600 m"], [3750, "설산 터널", "250 m"]],
+        "blastWord": "얼음 분출"
+      }
+    },
+    {
+      "id": "cherry",
+      "name": "벚꽃 해안",
+      "goal": "꽃잎이 흩날리는 바닷길을 달려 4.0km 앞 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4000,
+        "seed": 40087,
+        "sections": [
+          { "id": "open", "name": "벚꽃길", "startM": 0, "endM": 800 },
+          { "id": "ruin", "name": "무너지는 축대", "startM": 800, "endM": 1700 },
+          { "id": "blast", "name": "폭발 구간", "startM": 1700, "endM": 2300 },
+          { "id": "gap", "name": "끊긴 해안교", "startM": 2300, "endM": 2600 },
+          { "id": "edge", "name": "바닷가 벼랑길", "startM": 2600, "endM": 3600 },
+          { "id": "tunnel", "name": "해안 터널", "startM": 3600, "endM": 4000 }
+        ],
+        "jump": { "lipM": 2360 },
+        "curves": [
+          { "startM": 280, "endM": 600, "radiusM": 620, "dir": 1 },
+          { "startM": 860, "endM": 1120, "radiusM": 600, "dir": -1 },
+          { "startM": 1240, "endM": 1520, "radiusM": 560, "dir": 1 },
+          { "startM": 2660, "endM": 2890, "radiusM": 420, "dir": -1 },
+          { "startM": 2960, "endM": 3190, "radiusM": 400, "dir": 1 },
+          { "startM": 3270, "endM": 3520, "radiusM": 430, "dir": -1 }
+        ],
+        "checkpoint": { "atM": 1860 },
+        "stars": { "twoStarSec": 60, "threeStarSec": 58 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 690, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 845, "toM": 1648, "rowGapM": [106, 138], "maxBlocked": 2, "types": { "falling": 0.22, "log": 0.22, "debris_small": 0.4, "crack": 0.16 } },
+          "blast": { "fromM": 1750, "toM": 2235, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2610, "toM": 3560, "rowGapM": [126, 158], "maxBlocked": 2, "types": { "hole": 0.55, "debris_small": 0.45 } }
+        }
+      },
+      "look": {
+        "scene": "cherry",
+        "tunnelSign": ["해안 터널", "COAST TUNNEL"],
+        "signs": [[420, "낙석 주의", "FALLING ROCKS"], [1240, "낙석 주의", "FALLING ROCKS"], [3000, "해안 터널", "600 m"], [3350, "해안 터널", "250 m"]],
+        "blastWord": "폭발"
+      }
+    },
+    {
+      "id": "jungle",
+      "name": "정글 폭우",
+      "goal": "빗속의 밀림을 뚫고 4.3km 앞 유적 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4300,
+        "seed": 43007,
+        "sections": [
+          { "id": "open", "name": "밀림 입구", "startM": 0, "endM": 850 },
+          { "id": "ruin", "name": "쓰러진 거목 길", "startM": 850, "endM": 1850 },
+          { "id": "blast", "name": "낙뢰 지대", "startM": 1850, "endM": 2500 },
+          { "id": "gap", "name": "끊긴 강다리", "startM": 2500, "endM": 2800 },
+          { "id": "edge", "name": "강가 벼랑", "startM": 2800, "endM": 3900 },
+          { "id": "tunnel", "name": "유적 터널", "startM": 3900, "endM": 4300 }
+        ],
+        "jump": { "lipM": 2560 },
+        "curves": [
+          { "startM": 280, "endM": 560, "radiusM": 600, "dir": 1 },
+          { "startM": 620, "endM": 820, "radiusM": 640, "dir": -1 },
+          { "startM": 920, "endM": 1190, "radiusM": 540, "dir": 1 },
+          { "startM": 1270, "endM": 1540, "radiusM": 520, "dir": -1 },
+          { "startM": 2860, "endM": 3090, "radiusM": 380, "dir": 1 },
+          { "startM": 3150, "endM": 3390, "radiusM": 360, "dir": -1 },
+          { "startM": 3460, "endM": 3700, "radiusM": 380, "dir": 1 }
+        ],
+        "checkpoint": { "atM": 2060 },
+        "stars": { "twoStarSec": 64, "threeStarSec": 62 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 740, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 895, "toM": 1820, "rowGapM": [108, 140], "maxBlocked": 2, "types": { "log": 0.4, "debris_small": 0.36, "debris_big": 0.24 } },
+          "blast": { "fromM": 1900, "toM": 2435, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2810, "toM": 3860, "rowGapM": [130, 162], "maxBlocked": 2, "types": { "hole": 0.46, "log": 0.18, "debris_small": 0.36 } }
+        }
+      },
+      "look": {
+        "scene": "jungle",
+        "tunnelSign": ["유적 터널", "RUINS TUNNEL"],
+        "signs": [[420, "쓰러진 나무 주의", "FALLEN TREES"], [1290, "쓰러진 나무 주의", "FALLEN TREES"], [3300, "유적 터널", "600 m"], [3650, "유적 터널", "250 m"]],
+        "blastWord": "낙뢰"
+      }
+    },
+    {
+      "id": "glacier",
+      "name": "오로라 빙하",
+      "goal": "오로라 아래 빙하가 무너집니다. 4.6km 앞 얼음 동굴로 탈출하세요.",
+      "rules": {
+        "lengthM": 4600,
+        "seed": 46007,
+        "sections": [
+          { "id": "open", "name": "얼음 벌판", "startM": 0, "endM": 900 },
+          { "id": "ruin", "name": "얼음 기둥 숲", "startM": 900, "endM": 1950 },
+          { "id": "blast", "name": "얼음 폭발 지대", "startM": 1950, "endM": 2650 },
+          { "id": "gap", "name": "갈라진 빙하", "startM": 2650, "endM": 2950 },
+          { "id": "edge", "name": "빙하 벼랑", "startM": 2950, "endM": 4200 },
+          { "id": "tunnel", "name": "얼음 동굴", "startM": 4200, "endM": 4600 }
+        ],
+        "jump": { "lipM": 2710 },
+        "curves": [
+          { "startM": 320, "endM": 660, "radiusM": 720, "dir": -1 },
+          { "startM": 1000, "endM": 1290, "radiusM": 580, "dir": 1 },
+          { "startM": 1400, "endM": 1700, "radiusM": 560, "dir": -1 },
+          { "startM": 3020, "endM": 3260, "radiusM": 390, "dir": 1 },
+          { "startM": 3330, "endM": 3570, "radiusM": 370, "dir": -1 },
+          { "startM": 3640, "endM": 3880, "radiusM": 390, "dir": 1 },
+          { "startM": 3940, "endM": 4150, "radiusM": 430, "dir": -1 }
+        ],
+        "checkpoint": { "atM": 2210 },
+        "stars": { "twoStarSec": 68, "threeStarSec": 66 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 790, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 945, "toM": 1920, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "falling": 0.34, "crack": 0.22, "debris_big": 0.16, "debris_small": 0.28 } },
+          "blast": { "fromM": 2000, "toM": 2585, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2960, "toM": 4160, "rowGapM": [122, 154], "maxBlocked": 2, "types": { "hole": 0.5, "debris_small": 0.34, "crack": 0.16 } }
+        }
+      },
+      "look": {
+        "scene": "glacier",
+        "tunnelSign": ["얼음 동굴", "ICE CAVE"],
+        "signs": [[420, "낙빙 주의", "FALLING ICE"], [1340, "낙빙 주의", "FALLING ICE"], [3600, "얼음 동굴", "600 m"], [3950, "얼음 동굴", "250 m"]],
+        "blastWord": "얼음 폭발"
+      }
+    },
+    {
+      "id": "autumn",
+      "name": "단풍 계곡",
+      "goal": "불타는 단풍 사이로 4.2km 앞 계곡 터널까지 달리세요.",
+      "rules": {
+        "lengthM": 4200,
+        "seed": 42008,
+        "sections": [
+          { "id": "open", "name": "단풍길", "startM": 0, "endM": 800 },
+          { "id": "ruin", "name": "낙석 계곡", "startM": 800, "endM": 1800 },
+          { "id": "blast", "name": "폭발 구간", "startM": 1800, "endM": 2450 },
+          { "id": "gap", "name": "끊긴 계곡 다리", "startM": 2450, "endM": 2750 },
+          { "id": "edge", "name": "계곡 벼랑길", "startM": 2750, "endM": 3800 },
+          { "id": "tunnel", "name": "계곡 터널", "startM": 3800, "endM": 4200 }
+        ],
+        "jump": { "lipM": 2510 },
+        "curves": [
+          { "startM": 240, "endM": 500, "radiusM": 580, "dir": -1 },
+          { "startM": 540, "endM": 760, "radiusM": 620, "dir": 1 },
+          { "startM": 880, "endM": 1150, "radiusM": 540, "dir": -1 },
+          { "startM": 1250, "endM": 1530, "radiusM": 540, "dir": 1 },
+          { "startM": 2810, "endM": 3040, "radiusM": 390, "dir": -1 },
+          { "startM": 3100, "endM": 3330, "radiusM": 370, "dir": 1 },
+          { "startM": 3400, "endM": 3630, "radiusM": 390, "dir": -1 }
+        ],
+        "checkpoint": { "atM": 2010 },
+        "stars": { "twoStarSec": 62, "threeStarSec": 60 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 690, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 845, "toM": 1770, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "falling": 0.3, "log": 0.26, "debris_big": 0.14, "debris_small": 0.3 } },
+          "blast": { "fromM": 1850, "toM": 2385, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2760, "toM": 3760, "rowGapM": [122, 154], "maxBlocked": 2, "types": { "hole": 0.42, "debris_small": 0.4, "log": 0.18 } }
+        }
+      },
+      "look": {
+        "scene": "autumn",
+        "tunnelSign": ["계곡 터널", "VALLEY TUNNEL"],
+        "signs": [[420, "낙석 주의", "FALLING ROCKS"], [1240, "낙석 주의", "FALLING ROCKS"], [3200, "계곡 터널", "600 m"], [3550, "계곡 터널", "250 m"]],
+        "blastWord": "폭발"
+      }
+    },
+    {
+      "id": "moon",
+      "name": "달빛 해안",
+      "goal": "해일이 밀려옵니다. 달빛 해안을 따라 4.1km 앞 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4100,
+        "seed": 41014,
+        "sections": [
+          { "id": "open", "name": "달빛 해변길", "startM": 0, "endM": 850 },
+          { "id": "ruin", "name": "무너지는 해안", "startM": 850, "endM": 1700 },
+          { "id": "blast", "name": "폭발 구간", "startM": 1700, "endM": 2350 },
+          { "id": "gap", "name": "끊긴 방파교", "startM": 2350, "endM": 2650 },
+          { "id": "edge", "name": "바다 벼랑길", "startM": 2650, "endM": 3700 },
+          { "id": "tunnel", "name": "등대 터널", "startM": 3700, "endM": 4100 }
+        ],
+        "jump": { "lipM": 2410 },
+        "curves": [
+          { "startM": 300, "endM": 640, "radiusM": 640, "dir": -1 },
+          { "startM": 900, "endM": 1160, "radiusM": 600, "dir": 1 },
+          { "startM": 1270, "endM": 1540, "radiusM": 580, "dir": -1 },
+          { "startM": 2710, "endM": 2940, "radiusM": 410, "dir": 1 },
+          { "startM": 3000, "endM": 3240, "radiusM": 390, "dir": -1 },
+          { "startM": 3310, "endM": 3550, "radiusM": 420, "dir": 1 }
+        ],
+        "checkpoint": { "atM": 1910 },
+        "stars": { "twoStarSec": 61, "threeStarSec": 59 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 740, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 895, "toM": 1670, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "debris_small": 0.4, "crack": 0.2, "falling": 0.24, "debris_big": 0.16 } },
+          "blast": { "fromM": 1750, "toM": 2285, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 2660, "toM": 3660, "rowGapM": [122, 154], "maxBlocked": 2, "types": { "hole": 0.56, "debris_small": 0.44 } }
+        }
+      },
+      "look": {
+        "scene": "moon",
+        "tunnelSign": ["등대 터널", "LIGHTHOUSE TUNNEL"],
+        "signs": [[420, "붕괴 주의", "ROAD COLLAPSE"], [1290, "붕괴 주의", "ROAD COLLAPSE"], [3100, "등대 터널", "600 m"], [3450, "등대 터널", "250 m"]],
+        "blastWord": "폭발"
+      }
+    },
+    {
+      "id": "planet",
+      "name": "붉은 행성",
+      "goal": "운석이 쏟아집니다. 붉은 평원을 지나 4.7km 앞 지하 기지로 탈출하세요.",
+      "rules": {
+        "lengthM": 4700,
+        "seed": 47007,
+        "sections": [
+          { "id": "open", "name": "붉은 평원", "startM": 0, "endM": 950 },
+          { "id": "ruin", "name": "운석 낙하 지대", "startM": 950, "endM": 2000 },
+          { "id": "blast", "name": "운석 충돌 구역", "startM": 2000, "endM": 2700 },
+          { "id": "gap", "name": "갈라진 대지", "startM": 2700, "endM": 3000 },
+          { "id": "edge", "name": "수정 벼랑", "startM": 3000, "endM": 4300 },
+          { "id": "tunnel", "name": "지하 기지", "startM": 4300, "endM": 4700 }
+        ],
+        "jump": { "lipM": 2760 },
+        "curves": [
+          { "startM": 340, "endM": 680, "radiusM": 700, "dir": 1 },
+          { "startM": 1050, "endM": 1340, "radiusM": 560, "dir": -1 },
+          { "startM": 1450, "endM": 1760, "radiusM": 540, "dir": 1 },
+          { "startM": 3070, "endM": 3310, "radiusM": 380, "dir": 1 },
+          { "startM": 3380, "endM": 3620, "radiusM": 360, "dir": -1 },
+          { "startM": 3690, "endM": 3930, "radiusM": 380, "dir": 1 },
+          { "startM": 3990, "endM": 4240, "radiusM": 410, "dir": -1 }
+        ],
+        "checkpoint": { "atM": 2260 },
+        "stars": { "twoStarSec": 69, "threeStarSec": 67 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 840, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "debris_small": 0.6, "debris_big": 0.4 } },
+          "ruin": { "fromM": 995, "toM": 1970, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "falling": 0.5, "crack": 0.2, "debris_small": 0.3 } },
+          "blast": { "fromM": 2050, "toM": 2635, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 3010, "toM": 4260, "rowGapM": [122, 154], "maxBlocked": 2, "types": { "hole": 0.48, "debris_small": 0.3, "debris_big": 0.22 } }
+        }
+      },
+      "look": {
+        "scene": "planet",
+        "tunnelSign": ["지하 기지", "BASE ENTRANCE"],
+        "signs": [[420, "운석 주의", "METEORS"], [1390, "운석 주의", "METEORS"], [3700, "지하 기지", "600 m"], [4050, "지하 기지", "250 m"]],
+        "blastWord": "운석 충돌"
+      }
+    },
+    {
+      "id": "storm",
+      "name": "새벽 폭풍 도시",
+      "goal": "폭풍우 치는 도심을 뚫고 4.5km 앞 마지막 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4500,
+        "seed": 45011,
+        "sections": [
+          { "id": "open", "name": "빗속 도심", "startM": 0, "endM": 950 },
+          { "id": "ruin", "name": "무너지는 거리", "startM": 950, "endM": 2000 },
+          { "id": "blast", "name": "낙뢰 대로", "startM": 2000, "endM": 2700 },
+          { "id": "gap", "name": "끊긴 대교", "startM": 2700, "endM": 3000 },
+          { "id": "edge", "name": "폭풍 해안", "startM": 3000, "endM": 4100 },
+          { "id": "tunnel", "name": "마지막 터널", "startM": 4100, "endM": 4500 }
+        ],
+        "jump": { "lipM": 2760 },
+        "curves": [
+          { "startM": 420, "endM": 720, "radiusM": 800, "dir": -1 },
+          { "startM": 1150, "endM": 1450, "radiusM": 760, "dir": 1 },
+          { "startM": 3060, "endM": 3300, "radiusM": 380, "dir": 1 },
+          { "startM": 3360, "endM": 3590, "radiusM": 360, "dir": -1 },
+          { "startM": 3650, "endM": 3880, "radiusM": 380, "dir": 1 }
+        ],
+        "checkpoint": { "atM": 2260 },
+        "stars": { "twoStarSec": 66, "threeStarSec": 64 },
+        "obstacles": {
+          "open": { "fromM": 140, "toM": 840, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "ruin": { "fromM": 995, "toM": 1970, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "debris_small": 0.32, "crack": 0.16, "debris_big": 0.24, "falling": 0.28 } },
+          "blast": { "fromM": 2050, "toM": 2635, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "edge": { "fromM": 3010, "toM": 4060, "rowGapM": [122, 154], "maxBlocked": 2, "types": { "hole": 0.55, "debris_small": 0.45 } }
+        }
+      },
+      "look": {
+        "scene": "storm",
+        "tunnelSign": ["마지막 터널", "LAST TUNNEL"],
+        "signs": [[420, "대피로 직진", "ESCAPE ROUTE"], [1390, "대피로 직진", "ESCAPE ROUTE"], [3500, "마지막 터널", "600 m"], [3850, "마지막 터널", "250 m"]],
+        "blastWord": "낙뢰"
+      }
     }
   ]
 }

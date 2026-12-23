@@ -149,7 +149,7 @@ async function mountain(label, opt, tag, part) {
   check(`${label} 코스: 처음에는 도시 코스`, (await id()) === 'city');
   const cityBest = JSON.stringify({ time: 60.5, stars: 2, car: 'fault', durability: 70 });
   await page.evaluate((b) => localStorage.setItem('faultline.best', b), cityBest);
-  await Promise.all([page.waitForEvent('load'), page.click('[data-course="mountain"]')]);
+  await Promise.all([page.waitForEvent('load'), pick(page, 'mountain')]);
   await ready();
   check(`${label} 코스: 고르면 바뀌고, 도시 기록은 보이지 않는다`, (await id()) === 'mountain' && (await page.isHidden('#best-record')) && (await page.textContent('#start-status')).includes('4.4km'), await page.textContent('#start-status'));
   await frames(page, 2);
@@ -198,10 +198,37 @@ async function mountain(label, opt, tag, part) {
   const best = await page.evaluate(() => [localStorage.getItem('faultline.best'), JSON.parse(localStorage.getItem('faultline.best.mountain'))]);
   check(`${label} 코스: 기록이 코스별로 남는다`, best[0] === cityBest && Math.abs(best[1]?.time - s.time) < 0.01, `${best[1]?.time.toFixed(2)}초`);
   await page.click('#btn-garage');
-  await Promise.all([page.waitForEvent('load'), page.click('[data-course="city"]')]);
+  await Promise.all([page.waitForEvent('load'), pick(page, 'city')]);
   await ready();
   check(`${label} 코스: 도시로 돌아오면 도시 기록이 보인다`, (await id()) === 'city' && (await page.textContent('#best-record')).includes('1:00.5'), await page.textContent('#best-record'));
   await context.close();
+}
+// 시작 화면에서 코스 고르기 창을 열어 고른다
+async function pick(page, id) {
+  await page.click('#course-open');
+  await page.click(`[data-course="${id}"]`);
+}
+// 코스 3~12: 코스마다 네 곳을 찍고 끝까지 달려 본다 (폰 낮음 / PC 높음은 두 곳)
+async function newCourses(ids, label, opt, tag) {
+  for (const id of ids) {
+    const { context, page } = await open(`${label} ${id}`, opt, `?bot&course=${id}`);
+    await page.click('#btn-start');
+    await page.evaluate(() => window.__game.setTimeScale(0));
+    const jump = await page.evaluate(() => window.__game.game.course.jump.lip);
+    const stops = opt === PC ? [360, 1200] : [360, 1200, jump - 150, jump + 900];
+    for (const [i, d] of stops.entries()) {
+      await runUntil(page, `car.distance > ${d}`);
+      await shot(page, `${tag}-60-${id}-${i + 1}`);
+      await page.evaluate(() => window.__game.setTimeScale(0));
+    }
+    await runUntil(page, 'g.phase !== "running"');
+    await page.evaluate(() => window.__game.setTimeScale(1));
+    await waitResult(page);
+    const s = await state(page);
+    const best = await page.evaluate((id) => JSON.parse(localStorage.getItem(`faultline.best.${id}`)), id);
+    check(`${label} ${id}: 자동 운전 완주, 기록이 남는다`, s.phase === 'finished' && s.jump >= 60 && Math.abs(best?.time - s.time) < 0.01, `${s.time.toFixed(1)}초, 별 ${s.stars}`);
+    await context.close();
+  }
 }
 // 멈춘 채로 몇 프레임 그린 뒤 찍는다 (카메라·잔상이 자리를 잡도록)
 async function shot(page, name, { freeze = true, settle = 2 } = {}) {
@@ -499,6 +526,40 @@ const scenarios = {
     await mountain('폰', PHONE, 'phone');
   },
 
+  // 코스 고르기 창: 12장이 다 있고, 열고 닫히며, 폰 가로에서 넘치지 않는다
+  async coursePicker() {
+    for (const [label, opt, tag] of [['PC', PC, 'pc'], ['폰', PHONE, 'phone']]) {
+      const { context, page } = await open(`${label} 코스 고르기`, opt);
+      await page.click('#course-open');
+      await page.waitForFunction(() => [...document.querySelectorAll('.course-card img')].every((i) => i.complete && i.naturalWidth > 0));
+      const v = await page.evaluate(() => {
+        const box = document.getElementById('courses');
+        const cut = [...document.querySelectorAll('.course-card b')].filter((b) => b.scrollWidth > b.parentElement.clientWidth || b.offsetHeight > 26).length;
+        return { cards: document.querySelectorAll('.course-card').length, wide: box.scrollWidth > box.clientWidth, tall: box.scrollHeight > box.clientHeight + 1, cut };
+      });
+      check(`${label} 코스 고르기: 12장이 한 화면에 들어온다`, v.cards === 12 && !v.wide && !v.tall && !v.cut, JSON.stringify(v));
+      await page.screenshot({ path: join(OUT, `${tag}-39-courses.png`) });
+      await page.keyboard.press('Escape');
+      check(`${label} 코스 고르기: Esc로 닫힌다`, await page.isHidden('#courses'));
+      await context.close();
+    }
+  },
+  async newCoursesA() {
+    await newCourses(['neon', 'canyon', 'snow'], '폰', PHONE, 'phone');
+  },
+  async newCoursesB() {
+    await newCourses(['cherry', 'jungle', 'glacier'], '폰', PHONE, 'phone');
+  },
+  async newCoursesC() {
+    await newCourses(['autumn', 'moon', 'planet', 'storm'], '폰', PHONE, 'phone');
+  },
+  async newCoursesPcA() {
+    await newCourses(['neon', 'canyon', 'snow', 'cherry', 'jungle'], 'PC', PC, 'pc');
+  },
+  async newCoursesPcB() {
+    await newCourses(['glacier', 'autumn', 'moon', 'planet', 'storm'], 'PC', PC, 'pc');
+  },
+
   // M4: 소리(켜짐·끄기·저장), RPM 막대, 미니맵, 점프 거리, 교통 차량 (PC 높음 + 폰 낮음)
   async soundAndGauges() {
     for (const [label, opt, tag] of [['PC', PC, 'pc'], ['폰', PHONE, 'phone']]) {
@@ -593,7 +654,7 @@ const scenarios = {
       await page.tap('#car-next');
       await frames(page, 2);
       const bad = await page.evaluate(() => {
-        const ids = ['.garage-title h1', '#start-status', '#course-pick', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
+        const ids = ['.garage-title h1', '#start-status', '#course-open', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
         const r = ids.map((q) => [q, document.querySelector(q).getBoundingClientRect()]);
         const out = r.filter(([, a]) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight).map(([q]) => `${q} 화면 밖`);
         for (let i = 0; i < r.length; i++) for (let k = i + 1; k < r.length; k++) {

@@ -5,3 +5,17 @@ export function buildCourseConfig(base, entry) {
   for (const key of ['collapse', 'jump', 'checkpoint', 'stars']) cfg[key] = { ...base[key], ...entry.rules[key] };
   return cfg;
 }
+
+// 연출이 일어나는 거리 범위: 추가 코스는 구간 위치에서 셈해 낸다 (courses.json의 look.vfx에 적힌 값이 먼저)
+export function buildCourseVfx(base, entry, cfg, isDefault) {
+  const own = entry.look.vfx || {};
+  if (isDefault) return { ...base, ...own };
+  const at = (i) => cfg.sections[i].startM;
+  return {
+    ...base,
+    roadsideFire: { ...base.roadsideFire, fromM: at(2) - 20, toM: at(3) + 20 },
+    roadsideBlast: { ...base.roadsideBlast, fromM: at(2) + 30, toM: at(3) - 30 },
+    ruins: { ...base.ruins, zones: base.ruins.zones.map((z, i) => ({ ...z, fromM: [380, at(1), at(2)][i], toM: [at(1), at(2), at(3) + 20][i] })) },
+    ...own,
+  };
+}

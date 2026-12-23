@@ -1,12 +1,13 @@
 // 언제 어떤 연출을 내보낼지: 폭발, 잔해 먼지, 충돌, 착지 물보라, 해안 붕괴, 추격 먼지, 터널 먼지.
 // 게임 규칙은 읽기만 한다. 수치는 data/vfx.json.
 import { leanAt } from './ruins.js';
-const DARK = [0.1, 0.085, 0.08];
-const WATER = [0.95, 0.8, 0.66];
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audio, look }) {
   const DUST = look.dust;
+  const DARK = look.smoke;
+  const WATER = look.splash;
+  const fire = look.powder ? { color: look.powder } : { fire: true }; // 눈·얼음 코스는 불꽃 대신 흰 가루
   const car = game.car;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
   const edge = roadHalf + track.sidewalkWidthM;
@@ -41,14 +42,14 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audi
     times(c.fire, () => {
       const a = rand(0, 6.28);
       const v = rand(2, 13) * size;
-      vfx.spawn({ x: x + rand(-1, 1) * halfW * 0.7, y: rand(0.4, 1.6), d: d + rand(-1, 1) * halfL * 0.7, vx: Math.cos(a) * v * 0.7, vy: rand(4, 17) * size, vd: Math.sin(a) * v, life: rand(0.55, 1.15), from: 1.4 * size, to: rand(4.5, 8.5) * size, fire: true, opacity: 0.95, drag: 2.4, rise: 3, delay });
+      vfx.spawn({ x: x + rand(-1, 1) * halfW * 0.7, y: rand(0.4, 1.6), d: d + rand(-1, 1) * halfL * 0.7, vx: Math.cos(a) * v * 0.7, vy: rand(4, 17) * size, vd: Math.sin(a) * v, life: rand(0.55, 1.15), from: 1.4 * size, to: rand(4.5, 8.5) * size, ...fire, opacity: look.powder ? 0.7 : 0.95, drag: 2.4, rise: 3, delay });
     });
     // 연기는 위로 올려 보내서 노면을 가리지 않는다
     times(c.smoke, () =>
       vfx.spawn({ x: x + rand(-1, 1) * halfW, y: rand(2, 5) * size, d: d + rand(-1, 1) * halfL, vx: rand(-2, 2), vy: rand(6, 15) * size, vd: rand(-2, 2), life: rand(1.6, 3.2), from: 2.5 * size, to: rand(8, 14) * size, opacity: 0.6, drag: 1.1, rise: 0.8, color: DARK, delay: delay + rand(0.05, 0.3) }),
     );
   }
-  const burst = (d, x, o) => shards.burst({ d, x, halfW: 1.5, halfL: 2, color: 0x7d7268, carX: x, speed: 0, big: true, ...o });
+  const burst = (d, x, o) => shards.burst({ d, x, halfW: 1.5, halfL: 2, color: look.view.shard, carX: x, speed: 0, big: true, ...o });
   // 지나온 거리 사이에 "간격마다 하나씩" 있는 자리를 넘었으면 부른다
   const crossed = (c, ahead, fn) => {
     const from = Math.max(prevD + ahead, c.fromM);
@@ -84,7 +85,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audi
         shakeAt(o.d, cfg.blast.shake, cfg.blast.reachM);
       } else if (e.type === 'fallingLand') {
         dust(o.d, o.x, cfg.debrisLand.dust, { spreadX: 2.4, size: 4.5, up: 4 });
-        burst(o.d, o.x, { amount: 0.4, color: 0x9a9085 });
+        burst(o.d, o.x, { amount: 0.4, color: look.view.shard });
         shakeAt(o.d, cfg.debrisLand.shake, cfg.debrisLand.reachM);
       } else if (e.type === 'smash') dust(e.d, e.x, cfg.smash.dust, { vd: e.speed * 0.85, size: 3.2, life: 0.8, opacity: 0.4 });
       else if (e.type === 'hit') dust(o.d, o.x, cfg.hit.dust, { vd: car.speed * 0.8, size: 2.4, life: 0.6, opacity: 0.35 });
@@ -113,8 +114,8 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audi
         for (let i = Math.ceil(Math.max(d, rf.fromM) / rf.everyM); i * rf.everyM < Math.min(d + rf.seeM, rf.toM); i++) {
           const s = i % 2 ? 1 : -1;
           stream(`fire${i % 8}`, rf.perSec, dt, () => {
-            const fire = Math.random() < 0.7;
-            vfx.spawn({ x: s * rand(9.4, 11.4), y: fire ? 0.5 : 2.5, d: i * rf.everyM + rand(-1.2, 1.2), vx: rand(-0.4, 0.4), vy: rand(2, 4), life: fire ? rand(0.6, 1.0) : rand(1.4, 2.2), from: 1.2, to: fire ? rand(2, 3) : rand(4, 6), fire, opacity: fire ? 0.85 : 0.4, drag: 0.6, rise: 1, color: DARK });
+            const hot = Math.random() < 0.7;
+            vfx.spawn({ x: s * rand(9.4, 11.4), y: hot ? 0.5 : 2.5, d: i * rf.everyM + rand(-1.2, 1.2), vx: rand(-0.4, 0.4), vy: rand(2, 4), life: hot ? rand(0.6, 1.0) : rand(1.4, 2.2), from: 1.2, to: hot ? rand(2, 3) : rand(4, 6), ...(hot ? fire : { color: DARK }), opacity: hot ? 0.85 : 0.4, drag: 0.6, rise: 1 });
           });
         }
         const rb = cfg.roadsideBlast;
@@ -155,7 +156,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audi
             dust(o.d, o.x, cc.dust, { spreadX: 1.4, spreadD: o.halfL, size: 3.4, up: 2.5 });
             burst(o.d, o.x, { halfL: o.halfL, amount: 0.7, color: 0x4a4a50 });
             // 바다로 떨어진 도로 조각이 물기둥을 일으킨다 (벼랑에서는 골짜기로 흙먼지가 쏟아진다)
-            if (look.mountain) times(cc.splash, () => vfx.spawn({ x: roadHalf + rand(1.5, 6), y: rand(-3, 0), d: o.d + rand(-6, 6), vx: rand(0.5, 4), vy: rand(-9, -2), life: rand(0.9, 1.6), from: 1.5, to: rand(4, 7), opacity: 0.5, drag: 0.7, rise: -3, color: DUST, delay: rand(0, 0.25) }));
+            if (look.wild && look.view.gap !== 'sea') times(cc.splash, () => vfx.spawn({ x: roadHalf + rand(1.5, 6), y: rand(-3, 0), d: o.d + rand(-6, 6), vx: rand(0.5, 4), vy: rand(-9, -2), life: rand(0.9, 1.6), from: 1.5, to: rand(4, 7), opacity: 0.5, drag: 0.7, rise: -3, color: DUST, delay: rand(0, 0.25) }));
             else times(cc.splash, () => vfx.spawn({ x: edge + rand(2, 9), y: -4, d: o.d + rand(-8, 8), vx: rand(-1, 2), vy: rand(9, 19), life: rand(0.9, 1.6), from: 1.5, to: rand(4, 7), opacity: 0.65, drag: 0.7, rise: -9, color: WATER, delay: rand(0, 0.25) }));
             shakeAt(o.d, cc.shake, 160);
             audio.crumble(o.d, o.x);

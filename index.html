@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#120c0a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>FAULTLINE RUN — 코스 2 시험판</title>
+    <title>FAULTLINE RUN — 시험판</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./src/style.css" />
     <script type="importmap">
@@ -26,7 +26,7 @@
     <!-- 주행 화면 표시 -->
     <div id="hud" hidden>
       <div class="hud-top-left">
-        <span class="badge">코스 2 시험판</span>
+        <span class="badge">시험판</span>
         <span id="fps" class="fps">-- fps</span>
       </div>
       <div class="hud-top-right">
@@ -118,10 +118,14 @@
     <!-- 시작 화면: 왼쪽은 세워 둔 차, 오른쪽은 고르기 -->
     <div id="start" class="overlay garage">
       <div class="garage-title">
-        <p class="kicker">코스 2 시험판</p>
+        <p class="kicker">시험판</p>
         <h1>FAULTLINE RUN</h1>
         <p class="lead" id="start-status">불러오는 중…</p>
-        <div class="course-pick" id="course-pick" role="group" aria-label="코스"></div>
+        <button type="button" id="course-open" class="course-open" aria-haspopup="dialog">
+          <img id="course-thumb" alt="" width="96" height="54" />
+          <span><small id="course-count"></small><b id="course-name">-</b></span>
+          <em>코스 바꾸기</em>
+        </button>
       </div>
       <button id="car-prev" type="button" class="car-arrow car-prev" aria-label="이전 차">◀</button>
       <button id="car-next" type="button" class="car-arrow car-next" aria-label="다음 차">▶</button>
@@ -153,6 +157,15 @@
           <span><b>부스터</b> 켜진 동안 무적</span>
         </div>
       </div>
+    </div>
+
+    <!-- 코스 고르기 -->
+    <div id="courses" class="overlay courses" role="dialog" aria-modal="true" aria-labelledby="courses-title" hidden>
+      <div class="courses-head">
+        <h2 id="courses-title">코스 고르기</h2>
+        <button type="button" id="courses-close" class="seg">닫기</button>
+      </div>
+      <div class="courses-grid" id="course-pick"></div>
     </div>
 
     <div id="rotate" class="overlay rotate">

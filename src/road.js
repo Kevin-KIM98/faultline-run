@@ -48,11 +48,11 @@ ${BEND_GLSL}
 vec3 canyonReflection(vec3 wp, vec3 R, float rough) {
   vec3 sky = min(skyColor(R), vec3(8.0));
   float side = R.x < 0.0 ? -1.0 : 1.0;
-  #ifdef LOOK_MOUNTAIN
+  #ifdef LOOK_WILD
     // 산길: 건물 벽 대신 나무와 비탈의 어두운 윤곽
     float up = R.y / (length(R.xz) + 0.0001);
     float ridge = 0.10 + 0.45 * abs(R.x) + 0.30 * texture2D(uNoise, vec2(mod(wp.z, uLoop) / 30.0 + R.x * 0.4, 0.3 + 0.2 * side)).a;
-    return mix(sky, vec3(0.045, 0.055, 0.07), smoothstep(ridge, ridge - mix(0.05, 0.25, rough), up) * smoothstep(0.03, 0.22, abs(R.x)));
+    return mix(sky, SLOPE_COLOR, smoothstep(ridge, ridge - mix(0.05, 0.25, rough), up) * smoothstep(0.03, 0.22, abs(R.x)));
   #endif
   float t = (uFaceX - wp.x * side) / (abs(R.x) + 0.0001);
   vec3 hit = wp + R * t;
@@ -63,8 +63,8 @@ vec3 canyonReflection(vec3 wp, vec3 R, float rough) {
   vec2 f = fract(cell);
   vec4 r = texture2D(uRand, (floor(cell) + vec2(side * 9.0, 0.0) + 0.5) / 64.0);
   float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.75) * step(4.6, hit.y);
-  vec3 base = side > 0.0 ? vec3(0.40, 0.33, 0.23) : vec3(0.17, 0.145, 0.11); // 햇빛 드는 쪽과 그늘진 쪽
-  vec3 sharp = base * (1.0 - 0.8 * win) + vec3(1.0, 0.70, 0.36) * 0.9 * win * step(0.93, r.r);
+  vec3 base = side > 0.0 ? WALL_SUN : WALL_SHADE; // 햇빛 드는 쪽과 그늘진 쪽
+  vec3 sharp = base * (1.0 - 0.8 * win) + vec3(1.0, 0.70, 0.36) * 0.9 * win * step(LIT_FROM, r.r);
   sharp *= hit.y < 4.0 ? 0.55 : 1.0;
   vec3 soft = base * 0.75;
   return mix(sky, mix(sharp, soft, rough), blocked);
@@ -104,7 +104,8 @@ void main() {
   puddle = max(puddle, smoothstep(uRoadHalf - 1.3, uRoadHalf - 0.3, ax) * 0.85 * (1.0 - cross_));
   float lanePos = abs(abs(fract(wp.x / uLaneW) - 0.5) * uLaneW - 0.8);
   float rut = smoothstep(0.55, 0.15, lanePos) * (0.35 + 0.4 * nMid.r);
-  float film = max(puddle, rut * 0.7);
+  float film = max(puddle, rut * 0.7) * WET;
+  puddle *= WET;
 
   // 아스팔트: 굵은 자갈결, 네모난 보수 자국, 맨홀
   vec3 albedo = vec3(0.044, 0.043, 0.041) * (0.55 + 0.9 * nFine.r) * (0.75 + 0.5 * nMid.b);
@@ -160,6 +161,14 @@ void main() {
   albedo *= 1.0 + tone * (slab.g - 0.5) * 0.9;
   albedo *= 1.0 - 0.88 * crack;
   albedo += vec3(0.05, 0.045, 0.036) * tone * smoothstep(width_ + 0.09, width_, slab.r) * (1.0 - crack); // 깨진 모서리
+  #ifdef LOOK_DRIFT
+    // 길 가장자리에 쌓인 눈·모래·꽃잎. 달리는 자리는 비워 둔다 (장애물이 가려지지 않게)
+    float pile = smoothstep(uRoadHalf - 1.9, uRoadHalf - 0.2, ax + (nMid.r - 0.5) * 2.6 + (nDet.g - 0.5) * 0.9);
+    pile = max(pile, 0.16 * smoothstep(0.52, 0.70, nBig.g * 0.5 + nDet.r * 0.5)) * DRIFT.a * (1.0 - inTunnel);
+    albedo = mix(albedo, DRIFT.rgb * (0.6 + 0.8 * nFine.g), pile);
+    film *= 1.0 - pile;
+    puddle *= 1.0 - pile;
+  #endif
 
   // 표면 기울기: 웅덩이는 거의 평평, 아스팔트는 거칠다
   vec2 slope = (nDet.rg - 0.5) * mix(0.085, 0.010, puddle) + (nFine.gb - 0.5) * mix(0.07, 0.0, puddle);

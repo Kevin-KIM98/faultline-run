@@ -100,9 +100,9 @@ void main() {
   float shade = 4.0 + 20.0 * smoothstep(0.35, 0.65, slow.r);
   float key = max(dot(N, vec3(-0.80, 0.52, 0.30)), 0.0) * smoothstep(shade - 0.5, shade + 0.5, y);
   float skyUp = smoothstep(-3.0, 40.0, y);
-  vec3 light = mix(vec3(0.34, 0.31, 0.27), vec3(0.66, 0.62, 0.54), skyUp) * (N.y < -0.5 ? 0.42 : 1.0) + vec3(1.50, 1.24, 0.86) * key;
+  vec3 light = mix(CITY_LOW, CITY_HIGH, skyUp) * (N.y < -0.5 ? 0.42 : 1.0) + CITY_KEY * key;
   // 노면에 반사된 빛
-  light += vec3(0.16, 0.12, 0.07) * exp(-y / 5.0);
+  light += CITY_BOUNCE * exp(-y / 5.0);
 
   vec4 st = texture2D(uNoise, vec2(u / 25.0 + vInfo.x, y / 37.0));
   vec4 st2 = texture2D(uNoise, vec2(u / 3.0, y / 24.0 + vInfo.x)); // 빗물 자국 (세로로 길다)
@@ -116,7 +116,7 @@ void main() {
     vec2 at = kind < 4.5 ? vec2((n + uv.x) / 8.0, 0.5 + uv.y * 0.5) : vec2((floor(n / 8.0) + uv.x) * 0.5, (7.0 - mod(n, 8.0) + uv.y) / 16.0);
     vec3 face = texture2D(uSigns, at).rgb;
     bool shows = kind < 4.5 ? !front : front;
-    col = shows && wallFace > 0.5 ? face * (light * 0.75 + 0.38) : vec3(0.05) * light;
+    col = shows && wallFace > 0.5 ? face * (light * SIGN_LIGHT.x + SIGN_LIGHT.y) : vec3(0.05) * light;
   } else if (kind > 2.5 && kind < 3.5) {
     // 차양: 줄무늬 천
     float stripe = step(0.5, fract(u / 0.8));
@@ -132,6 +132,13 @@ void main() {
     // 처마 밑 작은 받침돌
     if (vSize.y > 0.8 && wallFace > 0.5) col *= 1.0 - (1.0 - far) * 0.55 * step(h, 0.40) * step(0.5, fract(u / 0.6));
     col *= light;
+    #ifdef LOOK_NEON
+      // 네온: 건물마다 다른 색의 줄이 처마를 두른다
+      float hue = fract(vInfo.x * 7.31);
+      vec3 tube = hue < 0.36 ? vec3(3.0, 0.22, 1.5) : hue < 0.70 ? vec3(0.18, 1.7, 3.0) : vec3(1.5, 0.35, 3.2);
+      float glow = step(vSize.y, 1.35) * step(0.42, fract(vInfo.x * 3.7)) * wallFace;
+      col += tube * glow * (0.10 + 0.90 * smoothstep(0.10, 0.03, abs(h - 0.5)));
+    #endif
   } else {
     float back = step(5.5, kind);
     float bay = step(1.5, kind) * (1.0 - back);
@@ -218,7 +225,7 @@ void main() {
     float opposite = smoothstep(0.50, 0.18, abs(R.y) + 0.10 * r.g); // 건너편 건물이 비치는 부분
     mirror = mix(mirror, vec3(0.20, 0.17, 0.13), opposite * 0.8);
     vec3 inside = vec3(0.020, 0.021, 0.022) * (0.6 + r.g);
-    float lit = step(0.93, r.r);
+    float lit = step(LIT_FROM, r.r);
     if (ground > 0.5) {
       // 상가 실내: 천장 쪽이 밝은 따뜻한 불빛과 진열대 그림자
       float h = clamp(q.y / top, 0.0, 1.0);
