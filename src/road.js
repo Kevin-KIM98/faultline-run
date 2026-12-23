@@ -32,6 +32,7 @@ uniform sampler2D uRand;
 uniform float uFaceX;   // 길가 건물 벽까지의 거리
 uniform float uLoop;
 uniform float uTunnelStart;
+uniform vec2 uCracked; // 노면이 갈라진 거리 범위
 varying vec3 vWorld;
 varying vec3 vPos;
 ${SKY_GLSL}
@@ -52,10 +53,10 @@ vec3 canyonReflection(vec3 wp, vec3 R, float rough) {
   vec2 f = fract(cell);
   vec4 r = texture2D(uRand, (floor(cell) + vec2(side * 9.0, 0.0) + 0.5) / 64.0);
   float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.75) * step(4.6, hit.y);
-  vec3 base = vec3(0.030, 0.024, 0.027);
-  vec3 sharp = base + vec3(1.0, 0.66, 0.30) * 1.7 * win * step(0.64, r.r);
+  vec3 base = vec3(0.17, 0.135, 0.10);
+  vec3 sharp = base * (1.0 - 0.7 * win) + vec3(1.0, 0.66, 0.30) * 1.7 * win * step(0.80, r.r);
   sharp += vec3(1.0, 0.55, 0.45) * 0.45 * step(hit.y, 3.7);
-  vec3 soft = base + vec3(1.0, 0.66, 0.30) * 0.22 + vec3(1.0, 0.55, 0.45) * 0.35 * step(hit.y, 6.0);
+  vec3 soft = base + vec3(1.0, 0.66, 0.30) * 0.10 + vec3(1.0, 0.55, 0.45) * 0.35 * step(hit.y, 6.0);
   return mix(sky, mix(sharp, soft, rough), blocked);
 }
 vec3 lampStreak(vec3 wp, vec3 R, float side, float kOff) {
@@ -93,7 +94,7 @@ void main() {
   float aaX = fwidth(wp.x);
   float lx = abs(fract(wp.x / uLaneW + 0.5) - 0.5) * uLaneW;
   float divider = (1.0 - smoothstep(0.075 - aaX, 0.075 + aaX, lx)) * clamp(0.075 / aaX, 0.0, 1.0);
-  divider *= step(ax, uRoadHalf - uLaneW * 0.5);
+  divider *= step(ax, uRoadHalf - uLaneW * 0.5) * step(uLaneW * 0.5, ax);
   float zr = fract(-wp.z / 15.0);
   float aaZ = fwidth(wp.z) / 15.0;
   float dash = smoothstep(0.0, aaZ, zr) * (1.0 - smoothstep(0.4 - aaZ, 0.4 + aaZ, zr));
@@ -102,6 +103,22 @@ void main() {
   float edge = (1.0 - smoothstep(0.075 - aaX, 0.075 + aaX, ex)) * clamp(0.075 / aaX, 0.0, 1.0);
   float paint = max(divider * dash, edge) * (0.55 + 0.45 * nDet.b);
   albedo = mix(albedo, vec3(0.50, 0.50, 0.46) * mix(1.0, 0.55, puddle), paint);
+  // 가운데는 노란 두 줄
+  float cl = abs(ax - 0.17);
+  float yellow = (1.0 - smoothstep(0.06 - aaX, 0.06 + aaX, cl)) * clamp(0.06 / aaX, 0.0, 1.0) * (0.6 + 0.4 * nDet.b);
+  albedo = mix(albedo, vec3(0.62, 0.36, 0.03) * mix(1.0, 0.6, puddle), yellow);
+  // 갈라진 노면 (무늬만. 진짜 장애물인 균열은 붉게 빛난다)
+  float along = uBend.z - wp.z;
+  float broken = smoothstep(uCracked.x, uCracked.x + 60.0, along) * (1.0 - smoothstep(uCracked.y - 60.0, uCracked.y - 20.0, along));
+  float crack = 0.0;
+  if (broken > 0.0) {
+    vec2 warp = (nDet.rg - 0.5) * 0.05;
+    float r1 = abs(texture2D(uNoise, wp.xz / 25.0 + warp).g - 0.5);
+    float r2 = abs(texture2D(uNoise, wp.xz / 15.0 + warp * 1.6 + 0.4).b - 0.5);
+    float wide = 0.006 + 0.004 * nMid.r + dist * 0.00015;
+    crack = broken * max(1.0 - smoothstep(wide * 0.5, wide * 1.4, r1), 0.8 * (1.0 - smoothstep(wide * 0.4, wide, r2))) * clamp(1.0 - dist / 90.0, 0.0, 1.0);
+    albedo *= 1.0 - 0.8 * crack;
+  }
 
   // 표면 기울기: 웅덩이는 거의 평평, 아스팔트는 거칠다
   vec2 slope = (nDet.rg - 0.5) * mix(0.085, 0.010, puddle) + (nFine.gb - 0.5) * mix(0.07, 0.0, puddle);
@@ -144,14 +161,14 @@ void main() {
   light += vec3(1.0, 0.93, 0.80) * exp(-(hx * hx / 7.0 + (hz - 10.0) * (hz - 10.0) / 60.0)) * 2.6;
   light += vec3(1.0, 0.10, 0.06) * exp(-(hx * hx / 1.6 + (hz + 3.3) * (hz + 3.3) / 1.4)) * (1.0 + 2.5 * uCar.y);
 
-  float reflW = clamp(F * mix(0.62, 1.0, puddle), 0.0, 1.0);
+  float reflW = clamp(F * mix(0.62, 1.0, puddle), 0.0, 1.0) * (1.0 - 0.85 * crack);
   vec3 col = albedo * light * (1.0 - reflW) + refl * reflW;
   col = applyFog(col, V, dist);
   gl_FragColor = vec4(col, 1.0);
 }
 `;
 
-export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges }) {
+export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges, crackedM }) {
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
 
   const reflRT = new THREE.WebGLRenderTarget(4, 4, {
@@ -176,6 +193,7 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
       uSunColor: shared.uSunColor,
       ...rangeUniforms(shared, { hide: ranges.gap }),
       uTunnelStart: { value: ranges.tunnelStart },
+      uCracked: { value: new THREE.Vector2(...crackedM) },
       uRoadHalf: { value: roadHalf },
       uLaneW: { value: track.laneWidthM },
       uLampSpacing: { value: track.lampSpacingM },

@@ -1,5 +1,5 @@
 {
-  "_comment": "M1 시험 도로. 300m 구간을 이어 붙여 끝없이 달린다.",
+  "_comment": "도로 수치. 300m 구간을 이어 붙여 되풀이한다.",
   "loopLengthM": 300,
   "lanes": 4,
   "laneWidthM": 3.5,

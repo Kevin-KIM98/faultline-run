@@ -8,9 +8,9 @@ uniform vec3 uSunDir;
 vec3 skyColor(vec3 d) {
   float h = max(d.y, 0.0);
   float t = pow(h, 0.5);
-  vec3 horizon = vec3(1.05, 0.54, 0.20);
-  vec3 mid = vec3(0.56, 0.28, 0.32);
-  vec3 zenith = vec3(0.07, 0.11, 0.27);
+  vec3 horizon = vec3(1.04, 0.66, 0.30);
+  vec3 mid = vec3(0.62, 0.46, 0.34);
+  vec3 zenith = vec3(0.17, 0.23, 0.33);
   vec3 c = mix(horizon, mid, smoothstep(0.0, 0.42, t));
   c = mix(c, zenith, smoothstep(0.32, 1.0, t));
   float sd = max(dot(d, uSunDir), 0.0);

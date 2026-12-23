@@ -378,6 +378,55 @@ const scenarios = {
     await cinema('폰', PHONE, 'phone');
   },
 
+  // M4: 소리(켜짐·끄기·저장), RPM 막대, 미니맵, 점프 거리, 교통 차량 (PC 높음 + 폰 낮음)
+  async soundAndGauges() {
+    for (const [label, opt, tag] of [['PC', PC, 'pc'], ['폰', PHONE, 'phone']]) {
+      const { context, page } = await open(`${label} 소리`, opt, '?bot');
+      await page.click('#btn-start');
+      const level = () => page.evaluate(async () => {
+        let max = 0;
+        for (let i = 0; i < 12; i++) {
+          max = Math.max(max, window.__game.audio.level());
+          await new Promise((r) => setTimeout(r, 60));
+        }
+        return max;
+      });
+      await page.waitForFunction(() => window.__game.audio.running, null, { timeout: 20000 }).catch(() => {});
+      await page.evaluate(() => window.__game.setTimeScale(0));
+      await runUntil(page, "car.distance > 300 && g.course.obstacles.some(o => o.type === 'traffic' && !o.gone && o.d - car.distance > 9 && o.d - car.distance < 24)");
+      await frames(page, 3);
+      const on = await level();
+      check(`${label}: 시작하면 소리가 난다`, on > 0.005 && on < 0.9, `크기 ${on.toFixed(3)}`);
+      await shot(page, `${tag}-30-traffic`);
+      await page.evaluate(() => window.__game.setTimeScale(0));
+      const lit = await page.locator('#rpm i.on').count();
+      check(`${label}: RPM 막대가 회전수를 보여 준다`, lit >= 8 && lit <= 24, `${lit}/24칸, ${await page.evaluate(() => Math.round(window.__game.engine.rpm))}rpm`);
+      const drawn = await page.evaluate(() => {
+        const c = document.getElementById('minimap');
+        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++;
+        return n / (d.length / 4);
+      });
+      check(`${label}: 미니맵이 그려진다`, drawn > 0.2, `${Math.round(drawn * 100)}%`);
+      const overlap = await page.evaluate(() => {
+        const box = (s) => document.querySelector(s).getBoundingClientRect();
+        const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        const list = ['.hud-progress', '#btn-sound', '.minimap', '.hud-speed', '.hud-durability'].map((s) => [s, box(s)]);
+        return list.flatMap(([n, a], i) => list.slice(i + 1).filter(([, b]) => hit(a, b)).map(([m]) => `${n}×${m}`));
+      });
+      check(`${label}: 화면 표시가 서로 겹치지 않는다`, overlap.length === 0, overlap.join(', '));
+      await runUntil(page, 'car.airborne && car.distance > g.course.jump.lip + 20');
+      await frames(page, 2);
+      check(`${label}: 뛰는 동안 점프 거리가 보인다`, (await page.isVisible('#air')) && Number(await page.textContent('#air-num')) >= 15, `${await page.textContent('#air-num')}m`);
+      await page.click('#btn-sound');
+      await page.waitForTimeout(500);
+      const off = await level();
+      check(`${label}: 소리 버튼으로 꺼지고 설정이 저장된다`, off < 0.001 && (await page.evaluate(() => localStorage.getItem('faultline.sound'))) === 'off', `크기 ${off.toFixed(4)}`);
+      await context.close();
+    }
+  },
+
   // 실패 3가지와 이어 하기
   async failures() {
     const { context, page } = await open('실패', PC, '?q=low');

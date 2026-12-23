@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { makeSoftDotTexture } from './shared.js';
 import { curve, loft, ribbon, steps } from './carBody.js';
+import { mergeGeometries } from './mergeGeo.js';
 
 const FRONT_Z = -1.42;
 const REAR_Z = 1.4;
@@ -173,6 +174,7 @@ export function createCarModel(cfg) {
     const t = f - i;
     return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t + lift, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t + lift, z - lift];
   };
+  const mirrorPaint = new THREE.MeshPhysicalMaterial({ color: paint.color, metalness: 0.25, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.07 });
   for (const s of [-1, 1]) {
     const flip = ([x, y, z]) => [s * x, y, z];
     // 전조등: 검은 바탕 + 단층선 두 줄
@@ -187,7 +189,7 @@ export function createCarModel(cfg) {
     add(ribbon([flip([0.66, 0.76, -0.5]), flip([0.93, 0.87, -0.48])], [0.09, 0.05], 0.02, 'z'), carbon);
     const mg = new THREE.SphereGeometry(1, 14, 10);
     mg.scale(0.11, 0.055, 0.075);
-    const mirror = add(mg, new THREE.MeshPhysicalMaterial({ color: paint.color, metalness: 0.25, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.07 }), s * 0.96, 0.885, -0.49);
+    const mirror = add(mg, mirrorPaint, s * 0.96, 0.885, -0.49);
     mirror.rotation.y = s * 0.15;
   }
 
@@ -273,6 +275,20 @@ export function createCarModel(cfg) {
       wheels.push({ pivot, spin, front: z < 0, side: s });
     }
   }
+  // 움직이지 않는 부품은 재질별로 하나로 합친다 (그리는 횟수를 줄인다)
+  const merge = (group, keep = []) => {
+    const byMat = new Map();
+    for (const m of [...group.children]) {
+      if (!m.isMesh || keep.includes(m)) continue;
+      m.updateMatrix();
+      if (!byMat.has(m.material)) byMat.set(m.material, []);
+      byMat.get(m.material).push((m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrix));
+      group.remove(m);
+    }
+    for (const [mat, list] of byMat) group.add(new THREE.Mesh(mergeGeometries(list), mat));
+  };
+  merge(body, flames);
+  for (const w of wheels) merge(w.spin);
   const bodyW = cfg.size.widthM;
 
   // 차 아래 그림자 (해가 앞에 있어 뒤로 조금 길다)

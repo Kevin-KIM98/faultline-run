@@ -2,11 +2,13 @@
 import * as THREE from 'three';
 import { SKY_GLSL, FOG_GLSL, BEND_GLSL, mulberry32 } from './shared.js';
 import { propMaterial, emitMaterial, rangeUniforms } from './materials.js';
+import { treeGeometry } from './props.js';
 
 const CHUNKS = [1, 0, -1, -2]; // 구간 번호 → z 오프셋 = 번호 × 300m (차는 늘 0번 구간 안)
 
 const SKY_FRAG = /* glsl */ `
 uniform sampler2D uNoise;
+uniform float uHills;
 varying vec3 vDir;
 ${SKY_GLSL}
 void main() {
@@ -18,8 +20,17 @@ void main() {
           + texture2D(uNoise, uv * vec2(0.6, 0.2)).g * 0.35;
   float cloud = smoothstep(0.50, 0.72, n) * smoothstep(0.0, 0.10, d.y) * 0.75;
   float sd = max(dot(d, uSunDir), 0.0);
-  vec3 cloudCol = mix(vec3(0.42, 0.26, 0.36), vec3(1.5, 0.80, 0.40), pow(sd, 3.0));
+  vec3 cloudCol = mix(vec3(0.40, 0.35, 0.35), vec3(1.4, 0.92, 0.50), pow(sd, 3.0));
   c = mix(c, cloudCol, cloud);
+  // 해안도로에서 보이는 먼 산줄기 두 겹 (방향은 해를 기준으로 잡아 커브에서 함께 돈다)
+  if (uHills > 0.0 && d.y < 0.3) {
+    float az = atan(d.x * uSunDir.z - d.z * uSunDir.x, dot(d.xz, uSunDir.xz));
+    float far = 0.035 + 0.13 * exp(-pow((az + 0.34) / 0.30, 2.0)) + 0.06 * exp(-pow((az - 0.55) / 0.35, 2.0)) + 0.045 * texture2D(uNoise, vec2(az * 0.35, 0.2)).r;
+    float near = 0.012 + 0.05 * exp(-pow((az - 0.95) / 0.4, 2.0)) + 0.055 * texture2D(uNoise, vec2(az * 0.6 + 0.4, 0.7)).g * smoothstep(0.1, 0.7, abs(az));
+    vec3 haze = skyColor(normalize(vec3(d.x, 0.03, d.z)));
+    c = mix(c, mix(haze, vec3(0.30, 0.22, 0.14), 0.42), uHills * smoothstep(far + 0.003, far - 0.003, d.y));
+    c = mix(c, mix(haze, vec3(0.16, 0.13, 0.09), 0.62), uHills * smoothstep(near + 0.003, near - 0.003, d.y));
+  }
   #ifdef ENV_BAKE
     c = min(c, vec3(1.8)); // 차에 비치는 환경에는 눈부신 해를 빼 둔다
   #endif
@@ -72,6 +83,7 @@ void main() {
 
 const BUILDING_FRAG = /* glsl */ `
 uniform sampler2D uRand;
+uniform sampler2D uNoise;
 uniform vec3 uSunColor;
 uniform float uLoop;
 varying vec3 vWorld;
@@ -91,8 +103,16 @@ void main() {
   float u = abs(N.x) > 0.5 ? zl : vWorld.x + 400.0;
   float seedCell = floor(vSeed * 64.0);
 
-  vec3 light = vec3(0.34, 0.29, 0.38) + uSunColor * max(dot(N, uSunDir), 0.0) * 0.55;
-  vec3 col = vTint * light;
+  // 하늘빛은 위에서 내려오므로 길바닥에 가까울수록 어둡다
+  float sky = smoothstep(-6.0, 34.0, vWorld.y);
+  vec3 light = mix(vec3(0.40, 0.34, 0.30), vec3(0.95, 0.82, 0.66), sky) + uSunColor * max(dot(N, uSunDir), 0.0) * 0.55;
+  vec3 wall = vTint;
+  vec4 stain = texture2D(uNoise, vec2(u / 25.0, vWorld.y / 37.0) + vSeed);
+  wall *= 0.68 + 0.62 * stain.r;
+  float brick = step(0.55, fract(vSeed * 7.3)); // 벽돌 건물과 석조 건물
+  float course = fract(vWorld.y / mix(1.7, 0.42, brick));
+  float cw = fwidth(vWorld.y / mix(1.7, 0.42, brick));
+  wall *= 1.0 - (1.0 - smoothstep(0.05, 0.05 + cw, course)) * mix(0.35, 0.22, brick) * clamp(1.0 - cw * 2.0, 0.0, 1.0);
 
   // 창문
   vec2 cell = vec2(u / 2.4, (vWorld.y - 4.6) / 3.4);
@@ -104,18 +124,28 @@ void main() {
   float win = mix(wx * wy, 0.27, clamp(max(fw.x, fw.y) * 1.6 - 0.3, 0.0, 1.0));
   win *= step(4.6, vWorld.y) * side;
   vec4 r = texture2D(uRand, (id + vec2(seedCell, 0.0) + 0.5) / 64.0);
-  float lit = step(0.64, r.r);
+  float lit = step(0.80, r.r);
   float NdV = max(dot(N, -V), 0.0);
-  vec3 glass = min(skyColor(reflect(V, N)), vec3(3.0)) * (0.05 + 0.55 * pow(1.0 - NdV, 3.0)) + vec3(0.012, 0.014, 0.02);
+  vec3 glass = min(skyColor(reflect(V, N)), vec3(3.0)) * (0.07 + 0.55 * pow(1.0 - NdV, 3.0)) + vec3(0.022, 0.024, 0.028);
   vec3 lamp = mix(vec3(1.0, 0.66, 0.30), vec3(0.85, 0.90, 1.0), step(0.86, r.g)) * (1.3 + 1.6 * r.b);
-  col = mix(col, mix(glass, lamp, lit), win);
+  // 창틀 돌림띠, 층 사이 턱, 창 사이 기둥: 평평한 벽이 파이고 튀어나와 보이게 음영만 준다
+  float detail = clamp(1.0 - max(fw.x, fw.y) * 2.2, 0.0, 1.0) * side * step(4.6, vWorld.y);
+  float frame = step(0.16, f.x) * step(f.x, 0.84) * step(0.18, f.y) * step(f.y, 0.80);
+  wall *= 1.0 + detail * (0.28 * frame * (1.0 - wx * wy) - 0.45 * smoothstep(0.90, 0.99, f.y) + 0.35 * smoothstep(0.86, 0.90, f.y) * (1.0 - smoothstep(0.90, 0.94, f.y)));
+  wall *= 1.0 - detail * 0.30 * (1.0 - smoothstep(0.0, 0.10, abs(f.x - 0.0))) * (1.0 - brick);
+  vec3 col = wall * light;
+  // 창 위쪽은 안으로 들어간 그늘, 가운데 창살
+  float inset = smoothstep(0.80, 0.60, f.y) * mix(1.0, 0.35 + 0.65 * smoothstep(0.012, 0.03, abs(f.x - 0.5)), detail);
+  col = mix(col, mix(glass * inset, lamp * inset, lit), win);
 
   // 1층 상가: 넓은 진열창과 색 조명
   vec2 scell = vec2(u / 6.0, 0.0);
   float sf = fract(scell.x);
   float sfw = fwidth(scell.x);
   float shop = smoothstep(0.07 - sfw, 0.07 + sfw, sf) * (1.0 - smoothstep(0.93 - sfw, 0.93 + sfw, sf));
-  shop *= step(0.5, vWorld.y) * step(vWorld.y, 3.7) * side;
+  // 석조 건물은 아치형, 벽돌 건물은 네모난 진열창
+  float arch = 3.7 - (1.0 - brick) * 1.5 * pow(abs(sf - 0.5) * 2.0 / 0.86, 2.4);
+  shop *= step(0.5, vWorld.y) * step(vWorld.y, arch) * side;
   vec4 sr = texture2D(uRand, (vec2(floor(scell.x) + seedCell, 7.0) + 0.5) / 64.0);
   vec3 neon = sr.g < 0.3 ? vec3(1.0, 0.62, 0.25) : sr.g < 0.55 ? vec3(0.25, 0.95, 0.85) : sr.g < 0.8 ? vec3(1.0, 0.28, 0.58) : vec3(0.9, 0.9, 1.0);
   float shopY = clamp((vWorld.y - 0.5) / 3.2, 0.0, 1.0);
@@ -127,7 +157,10 @@ void main() {
   col = mix(col, shopCol, shop);
   // 상가 위 띠 간판
   float band = step(3.9, vWorld.y) * step(vWorld.y, 4.4) * side * step(0.5, sr.a);
-  col = mix(col, neon * 1.8, band * 0.9);
+  col = mix(col, neon * 1.5, band * 0.9 * brick);
+  // 1층 위 두꺼운 돌턱
+  float ledge = step(4.4, vWorld.y) * step(vWorld.y, 4.9) * side;
+  col = mix(col, vTint * light * mix(1.35, 0.5, smoothstep(4.65, 4.45, vWorld.y)), ledge);
 
   // 옥상은 어둡게
   col = mix(col, vTint * 0.25 * light, 1.0 - side);
@@ -173,7 +206,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   const skyMat = new THREE.ShaderMaterial({
     vertexShader: SKY_VERT,
     fragmentShader: SKY_FRAG,
-    uniforms: { uSunDir: shared.uSunDir, uNoise: { value: noiseTex } },
+    uniforms: { uSunDir: shared.uSunDir, uNoise: { value: noiseTex }, uHills: { value: 0 } },
     side: THREE.BackSide,
     depthWrite: false,
     depthTest: false,
@@ -229,7 +262,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   // 길이 방향으로 잘게 나눠야 커브에서 부드럽게 휜다
   // 땅은 둘로 나눈다: 오른쪽 절반은 해안도로에서 바다가 보이도록 치운다
   const edge = roadHalf + track.sidewalkWidthM;
-  const groundL = new THREE.Mesh(new THREE.PlaneGeometry(1500 + edge, 1500, 1, 150), propMaterial(shared, 0x0b0b0d, 0.0, { hide: ranges.gap }));
+  const groundL = new THREE.Mesh(new THREE.PlaneGeometry(1500 + edge, 1500, 1, 150), propMaterial(shared, 0x1a1815, 0.0, { hide: ranges.gap }));
   groundL.rotation.x = -Math.PI / 2;
   groundL.position.set(edge - (1500 + edge) / 2, -0.06, 0);
   followers.add(groundL);
@@ -237,8 +270,8 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   groundR.rotation.x = -Math.PI / 2;
   groundR.position.set(edge + 750, -0.06, 0);
   followers.add(groundR);
-  const walkMat = propMaterial(shared, 0x2c2b2e, 0.22, { hide: ranges.gap });
-  const curbMat = propMaterial(shared, 0x48474a, 0.18, { hide: ranges.gap });
+  const walkMat = propMaterial(shared, 0x5c564e, 0.22, { hide: ranges.gap, grain: 6 });
+  const curbMat = propMaterial(shared, 0x7d766b, 0.18, { hide: ranges.gap });
   for (const s of [-1, 1]) {
     const walk = new THREE.Mesh(new THREE.BoxGeometry(track.sidewalkWidthM, 0.16, 1500, 1, 1, 150), walkMat);
     walk.position.set(s * (roadHalf + track.sidewalkWidthM / 2), 0.08, 0);
@@ -250,7 +283,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   followers.traverse((o) => (o.frustumCulled = false));
 
   // ── 구간 하나의 배치를 정한다
-  const palette = [0x4a4038, 0x3c3a40, 0x54483c, 0x383c44, 0x5a4a40, 0x44403c];
+  const palette = [0xb09a78, 0x8c5a44, 0xa8987f, 0x7d7a74, 0xc0a684, 0x74483a];
   const layout = { buildings: [], signs: [] };
   for (const s of [-1, 1]) {
     // 길가 건물: 300m를 빈틈없이 채운다
@@ -275,7 +308,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
       const d = 36 + rnd() * 20;
       const w = 30 + rnd() * 20;
       const h = 90 + rnd() * 130;
-      layout.buildings.push({ x: s * (62 + rnd() * 50 + w / 2), z: -(i * 60 + 5 + d / 2), w, h, d: Math.min(d, 50), seed: rnd(), tint: 0x2c2a30 });
+      layout.buildings.push({ x: s * (62 + rnd() * 50 + w / 2), z: -(i * 60 + 5 + d / 2), w, h, d: Math.min(d, 50), seed: rnd(), tint: 0x8a8378 });
     }
   }
 
@@ -293,6 +326,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
       uFogDensity: shared.uFogDensity,
       ...rangeUniforms(shared, { show: [-1e9, ranges.cityEnd - 25], hide: [ranges.gap[0] - 25, ranges.gap[1] + 25] }),
       uRand: { value: randTex },
+      uNoise: { value: noiseTex },
       uSunColor: shared.uSunColor,
       uLoop: { value: L },
       uFaceX: { value: roadHalf + track.sidewalkWidthM },
@@ -337,6 +371,28 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   }
   signs.frustumCulled = false;
   scene.add(signs);
+
+  // ── 가로수 (도심 구간, 가로등 사이)
+  const tree = treeGeometry(mulberry32(track.seed + 9));
+  const treeRange = { show: [-1e9, ranges.cityEnd - 20], hide: [ranges.gap[0] - 6, ranges.gap[1] + 6] };
+  const treeSpots = [];
+  for (const c of CHUNKS) for (let i = 0; i < L / track.lampSpacingM; i++) for (const s of [-1, 1]) if ((i * 7 + (s > 0 ? 3 : 0)) % 5 < 3) treeSpots.push([s * (roadHalf + 1.7), -i * track.lampSpacingM + c * L, i + (s > 0 ? 40 : 0)]);
+  const trees = [
+    new THREE.InstancedMesh(tree.trunk, propMaterial(shared, 0x3a2c20, 0, treeRange), treeSpots.length),
+    new THREE.InstancedMesh(tree.crown, propMaterial(shared, 0x3f5a26, 0.05, { ...treeRange, grain: 6 }), treeSpots.length),
+  ];
+  treeSpots.forEach(([x, z, k], i) => {
+    dummy.position.set(x, 0, z);
+    dummy.rotation.set(0, k * 1.7, 0);
+    dummy.scale.setScalar(0.85 + ((k * 37) % 10) * 0.035);
+    dummy.updateMatrix();
+    for (const t of trees) t.setMatrixAt(i, dummy.matrix);
+  });
+  dummy.rotation.set(0, 0, 0);
+  for (const t of trees) {
+    t.frustumCulled = false;
+    scene.add(t);
+  }
 
   // ── 가로등
   const perChunk = Math.round(L / track.lampSpacingM);
@@ -417,9 +473,13 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
       });
       if (changed) leans.needsUpdate = true;
     },
-    // 차를 따라다니는 것들 위치 갱신
-    follow(carZ) {
+    // 차를 따라다니는 것들 위치 갱신 (distance: 코스 거리)
+    follow(carZ, distance) {
       sky.position.set(0, 0, carZ);
+      // 도심이 등 뒤로 사라진 뒤에는 건물·간판·가로수를 아예 그리지 않는다
+      const inCity = distance < ranges.cityEnd + 60;
+      for (const m of [buildings, signs, ...trees]) m.visible = inCity;
+      skyMat.uniforms.uHills.value = Math.max(0, Math.min(1, (distance - ranges.cityEnd + 60) / 160));
       followers.position.z = carZ - 550;
     },
     setViewportHeight(px) {

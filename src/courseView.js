@@ -1,8 +1,10 @@
 // 코스를 화면에 그린다: 장애물, 폭발 예고, 점프대와 끊긴 도로, 해안(바다·절벽), 터널, 도착선, 붕괴 벽.
-// 전부 코드로 만든 자리표시 모양이다 (M3에서 연출, M4에서 모델 교체).
+// 전부 코드로 만든 모양이다.
 import * as THREE from 'three';
 import { propMaterial, emitMaterial } from './materials.js';
 import { mulberry32 } from './rng.js';
+import { mergeGeometries } from './mergeGeo.js';
+import { chunk, palmGeometry, rubble, smallRubble, signTexture } from './props.js';
 import { createTrafficGeometry } from './trafficModel.js';
 
 const FAR = 1e9;
@@ -79,20 +81,15 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     [-edge - 55, 66],
     [-1500, 96],
   ];
-  addFollower(extrudeProfile(cliff, 1500, 150), propMaterial(shared, 0x4a3a30, 0.0, { show: coast, side: THREE.DoubleSide }));
+  addFollower(extrudeProfile(cliff, 1500, 150), propMaterial(shared, 0x7a6248, 0.0, { show: coast, side: THREE.DoubleSide, grain: 60 }));
   // 끊긴 도로 아래: 깊은 바닥
   addFollower(flat(new THREE.PlaneGeometry(3000, 1500, 1, 150)), propMaterial(shared, 0x040405, 0.0, { show: [gap[0] - 4, gap[1] + 4] }), 0, -34);
   // 터널: 벽·천장
   const W = edge;
-  const tunnel = [
-    [W, 0],
-    [W, 5.2],
-    [W - 2.6, 7.6],
-    [-(W - 2.6), 7.6],
-    [-W, 5.2],
-    [-W, 0],
-  ];
-  addFollower(extrudeProfile(tunnel, 1500, 150, true), propMaterial(shared, 0x5a4c40, 0.0, { show: [tunnelStart, FAR], side: THREE.DoubleSide }));
+  const tunnel = [[W, 0], [W, 3.4]];
+  for (let i = 1; i < 12; i++) tunnel.push([W * Math.cos((i / 12) * Math.PI), 3.4 + 5.0 * Math.sin((i / 12) * Math.PI)]); // 둥근 천장
+  tunnel.push([-W, 3.4], [-W, 0]);
+  addFollower(extrudeProfile(tunnel, 1500, 150, true), propMaterial(shared, 0xa08a6c, 0.0, { show: [tunnelStart, FAR], side: THREE.DoubleSide, grain: 15, grainAmount: 0.3 }));
 
   // ── 터널 조명·기둥: 20m마다 (300m 되감기에 맞춰 반복)
   const repeats = [];
@@ -114,26 +111,24 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     return mesh;
   };
   const inTunnel = { show: [tunnelStart + 6, FAR] };
-  instanced(new THREE.BoxGeometry(1.4, 0.1, 7), emitMaterial(shared, new THREE.Color(4.6, 2.7, 1.1), inTunnel), (d, s, z) => d.position.set(s * 6.2, 7.52, z));
-  instanced(new THREE.BoxGeometry(0.5, 5.2, 0.9), propMaterial(shared, 0x2a2420, 0.0, inTunnel), (d, s, z) => d.position.set(s * (W - 0.25), 2.6, z + 10));
+  instanced(new THREE.BoxGeometry(1.4, 0.1, 7), emitMaterial(shared, new THREE.Color(4.6, 2.7, 1.1), inTunnel), (d, s, z) => d.position.set(s * 6.2, 7.5, z));
+  instanced(new THREE.BoxGeometry(0.5, 3.6, 0.9), propMaterial(shared, 0x2a2420, 0.0, inTunnel), (d, s, z) => d.position.set(s * (W - 0.25), 1.8, z + 10));
+  // 벽을 따라 이어지는 안내 불빛
+  instanced(new THREE.BoxGeometry(0.08, 0.1, 3.2), emitMaterial(shared, new THREE.Color(0.5, 2.6, 2.0), inTunnel), (d, s, z) => d.position.set(s * (W - 0.3), 1.25, z));
 
   // 해안도로 야자수: 30m마다 길 양쪽 (가로등 사이)
   const palmZ = [];
   for (let c = -3; c <= 1; c++) for (let i = 0; i < L / 30; i++) palmZ.push(c * L - i * 30);
   const onCoast = { show: [cityEnd + 20, tunnelStart - 20] };
-  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 7.5, 6);
-  trunkGeo.translate(0, 3.75, 0);
-  instanced(trunkGeo, propMaterial(shared, 0x4a3a2c, 0.0, onCoast), (d, s, z) => {
+  const palm = palmGeometry();
+  const placePalm = (d, s, z) => {
     d.position.set(s * (edge - 1.6), 0, z);
-    d.rotation.set(0, 0, -s * 0.07);
-    d.scale.set(1, 1, 1);
-  }, palmZ);
-  const leafGeo = new THREE.ConeGeometry(2.6, 1.5, 7);
-  instanced(leafGeo, propMaterial(shared, 0x24452c, 0.1, { ...onCoast, side: THREE.DoubleSide }), (d, s, z) => {
-    d.position.set(s * (edge - 1.6) + s * 0.5, 7.9, z);
-    d.rotation.set(0, z * 0.7, 0);
-    d.scale.set(1, 1, 1);
-  }, palmZ);
+    d.rotation.set(0, z * 0.7 + s, 0);
+    d.scale.setScalar(0.92 + ((Math.abs(z) / 30) % 3) * 0.08);
+  };
+  instanced(palm.trunk, propMaterial(shared, 0x5a4632, 0.0, { ...onCoast, grain: 3 }), placePalm, palmZ);
+  instanced(palm.leaf, propMaterial(shared, 0x3a5424, 0.1, { ...onCoast, side: THREE.DoubleSide }), placePalm, palmZ);
+  dummy.scale.set(1, 1, 1);
   dummy.rotation.set(0, 0, 0);
 
   // ── 코스의 정해진 자리에 서 있는 것들 (매 프레임 되감기 기준으로 z를 옮긴다)
@@ -145,13 +140,62 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
     fixed.push({ object, d });
     return object;
   };
-  const rock = propMaterial(shared, 0x3c3029, 0.0);
+  const rock = propMaterial(shared, 0x6a5844, 0.0, { grain: 60 });
   // 터널 입구가 뚫린 산
-  for (const s of [-1, 1]) addFixed(new THREE.Mesh(new THREE.BoxGeometry(1500, 150, 8), rock), tunnelStart + 4, s * (W + 750), 75);
-  addFixed(new THREE.Mesh(new THREE.BoxGeometry(W * 2, 150, 8), rock), tunnelStart + 4, 0, 7.6 + 75);
-  const rim = emitMaterial(shared, new THREE.Color(3.4, 2.0, 0.8));
-  for (const s of [-1, 1]) addFixed(new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 0.5), rim), tunnelStart - 0.3, s * (W + 0.25), 3.8);
-  addFixed(new THREE.Mesh(new THREE.BoxGeometry(W * 2 + 1, 0.5, 0.5), rim), tunnelStart - 0.3, 0, 7.85);
+  // 능선: 왼쪽은 절벽과 이어지고, 오른쪽은 바다 쪽으로 낮아지며 끝난다
+  const ridge = new THREE.Shape();
+  ridge.moveTo(W, 0);
+  ridge.lineTo(W, 8.4);
+  ridge.lineTo(-W, 8.4);
+  ridge.lineTo(-W, 0);
+  ridge.lineTo(-900, 0);
+  for (const [x, y] of [[-900, 120], [-520, 150], [-300, 118], [-190, 126], [-110, 92], [-60, 84], [-20, 62], [15, 58], [48, 44], [80, 39], [118, 24], [150, 17], [185, 6], [215, -6]]) ridge.lineTo(x, y);
+  ridge.lineTo(W, -6);
+  ridge.closePath();
+  addFixed(new THREE.Mesh(new THREE.ExtrudeGeometry(ridge, { depth: 8, bevelEnabled: false }), rock), tunnelStart + 8.5);
+  // 입구: 둥근 돌테와 그 안쪽 불빛, 위에 표지판
+  const portal = (rx, ry, inner, depth, mat, d) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(rx, 0);
+    shape.lineTo(rx, 3.4);
+    shape.absellipse(0, 3.4, rx, ry, 0, Math.PI, false);
+    shape.lineTo(-rx, 0);
+    shape.lineTo(-rx + inner, 0);
+    shape.lineTo(-rx + inner, 3.4);
+    shape.absellipse(0, 3.4, rx - inner, ry - inner, Math.PI, 0, true);
+    shape.lineTo(rx - inner, 0);
+    shape.closePath();
+    return addFixed(new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 24 }), mat), d);
+  };
+  // 둥근 천장 위 모서리에 남는 틈을 산과 같은 색으로 막는다
+  const lintel = new THREE.Shape();
+  lintel.moveTo(W + 1, 0);
+  lintel.lineTo(W + 1, 10);
+  lintel.lineTo(-W - 1, 10);
+  lintel.lineTo(-W - 1, 0);
+  lintel.lineTo(-W, 0);
+  lintel.lineTo(-W, 3.4);
+  lintel.absellipse(0, 3.4, W, 5, Math.PI, 0, true);
+  lintel.lineTo(W, 0);
+  lintel.closePath();
+  addFixed(new THREE.Mesh(new THREE.ExtrudeGeometry(lintel, { depth: 1, bevelEnabled: false, curveSegments: 24 }), rock), tunnelStart);
+  portal(W + 1.6, 6.6, 1.6, 1.2, propMaterial(shared, 0xa89a84, 0.0, { grain: 6 }), tunnelStart - 0.4);
+  portal(W + 0.1, 5.1, 0.28, 0.3, emitMaterial(shared, new THREE.Color(3.4, 2.0, 0.8)), tunnelStart - 1.2);
+  // 길 위 표지판: 남은 거리를 알려 주고, 터널 입구에는 이름을 단다
+  const steelMat = propMaterial(shared, 0x3a3a3c, 0.2);
+  const board = (d, title, sub, y, wide, posts) => {
+    const g = new THREE.Group();
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide / 4), emitMaterial(shared, new THREE.Color(1.5, 1.5, 1.5), { map: signTexture(title, sub) }));
+    face.position.set(0, y, 0.2);
+    g.add(face, new THREE.Mesh(new THREE.BoxGeometry(wide + 0.2, wide / 4 + 0.2, 0.2).translate(0, y, 0), steelMat));
+    if (posts) {
+      g.add(new THREE.Mesh(new THREE.BoxGeometry(roadHalf * 2 + 3, 0.25, 0.25).translate(0, y + wide / 8 + 0.2, -0.2), steelMat));
+      for (const s of [-1, 1]) g.add(new THREE.Mesh(new THREE.BoxGeometry(0.28, y + wide / 8 + 0.3, 0.28).translate(s * (roadHalf + 1.4), (y + wide / 8 + 0.3) / 2, -0.2), steelMat));
+    }
+    addFixed(g, d);
+  };
+  board(tunnelStart - 1.8, '도심 터널', 'CITY TUNNEL', 11.4, 13, false);
+  for (const [d, title, sub] of [[420, '대피로 직진', 'ESCAPE ROUTE'], [1250, '대피로 직진', 'ESCAPE ROUTE'], [3230, '도심 터널', '600 m'], [3560, '도심 터널', '250 m']]) board(d, title, sub, 7.6, 8.4, true);
   // 도착선
   const goal = emitMaterial(shared, new THREE.Color(1.0, 3.6, 4.2));
   for (const s of [-1, 1]) addFixed(new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.2, 0.6), goal), cfg.lengthM, s * (roadHalf + 1.2), 3.6);
@@ -184,15 +228,28 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   // 뛰어오른 쪽 절단면: 앞모습 카메라에서 끊긴 깊이가 보이게. 도로 두께, 어두운 흙, 깊은 곳의 불빛.
   const cut = new THREE.Group();
   const strata = [
-    [0.9, -0.45, propMaterial(shared, 0x8a8278, 0.1)],
-    [6, -3.9, propMaterial(shared, 0x33271f, 0.0)],
-    [27, -20.4, propMaterial(shared, 0x120d0b, 0.0)],
+    [0.9, -0.45, propMaterial(shared, 0x9a9184, 0.1, { grain: 6 })],
+    [6, -3.9, propMaterial(shared, 0x5e4836, 0.0, { grain: 12 })],
+    [27, -20.4, propMaterial(shared, 0x241a14, 0.0, { grain: 30 })],
   ];
   for (const [h, y, m] of strata) {
     const face = new THREE.Mesh(new THREE.BoxGeometry(3000, h, 0.4), m);
     face.position.y = y;
     cut.add(face);
   }
+  // 절단면에서 삐져나온 바위와 깨진 도로판, 철근
+  const jut = [];
+  const slabs = [];
+  for (let i = 0; i < 34; i++) {
+    const s = 1.2 + rnd() * 2.6;
+    jut.push(chunk(rnd, s * 1.3, s, s).translate((rnd() - 0.5) * 46, -1.6 - rnd() * 8, -0.2 - rnd() * 0.5));
+  }
+  for (let i = 0; i < 11; i++) slabs.push(chunk(rnd, 2.2 + rnd() * 1.6, 0.5, 1.4 + rnd()).rotateX(rnd() * 0.5).translate((i - 5) * 2.3 + rnd(), -0.4 - rnd() * 0.3, -0.4 - rnd() * 0.5));
+  const rods = [];
+  for (let i = 0; i < 26; i++) rods.push(new THREE.CylinderGeometry(0.035, 0.035, 1.4 + rnd(), 5).rotateX(Math.PI / 2 + (rnd() - 0.3) * 0.9).translate((rnd() - 0.5) * 26, -0.7 - rnd() * 0.6, -0.9));
+  cut.add(new THREE.Mesh(mergeGeometries(jut), propMaterial(shared, 0x6b5340, 0.0, { grain: 6 })));
+  cut.add(new THREE.Mesh(mergeGeometries(slabs), propMaterial(shared, 0x8d857a, 0.05, { grain: 3 })));
+  cut.add(new THREE.Mesh(mergeGeometries(rods), propMaterial(shared, 0x4a2a1a, 0.1)));
   for (let i = 0; i < 9; i++) {
     const vein = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3 + rnd() * 5, 0.1), emitMaterial(shared, new THREE.Color(3.0, 0.8, 0.12)));
     vein.position.set((i - 4) * 5 + rnd() * 3, -6 - rnd() * 5, -0.3);
@@ -243,7 +300,8 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   scene.add(wall);
 
   // ── 장애물
-  const concrete = [propMaterial(shared, 0x9a9085, 0.05), propMaterial(shared, 0x857c72, 0.05), propMaterial(shared, 0xa59a8c, 0.05)];
+  const concrete = [0xb4a895, 0x9c9080, 0xc0b29c].map((c) => propMaterial(shared, c, 0.05, { grain: 3 }));
+  const steelRod = propMaterial(shared, 0x5a2e1c, 0.1);
   const paintColors = [0x6a7078, 0x7a2a26, 0x2a3c5c, 0xb0aa9e, 0x3a3a3e];
   const carPaint = paintColors.map((c) => propMaterial(shared, c, 0.55));
   const glassMat = propMaterial(shared, 0x0c0e12, 0.9);
@@ -254,9 +312,8 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   const pillarMat = emitMaterial(shared, new THREE.Color(7.0, 0.3, 0.2));
   const emberMat = emitMaterial(shared, new THREE.Color(2.6, 0.75, 0.12), { offset: true });
   const geo = {
-    small: new THREE.DodecahedronGeometry(0.85, 0),
-    big: new THREE.BoxGeometry(3, 2.2, 3),
-    bigTop: new THREE.BoxGeometry(1.6, 1.1, 1.8),
+    small: [0, 1, 2].map(() => smallRubble(rnd)),
+    big: [0, 1, 2].map(() => rubble(rnd)),
     unit: flat(new THREE.PlaneGeometry(1, 1)),
     line: new THREE.BoxGeometry(0.2, 0.04, 1.5),
     ring: flat(new THREE.RingGeometry(1.2, 1.9, 24)),
@@ -274,21 +331,18 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
       g.add(mesh(t.paint, carPaint[o.id % carPaint.length]), mesh(t.glass, glassMat), mesh(t.dark, trimMat), mesh(t.tail, tailMat));
       return { root: g };
     },
-    debris_small() {
+    debris_small(o) {
       const g = new THREE.Group();
-      const m = mesh(geo.small, concrete[Math.floor(rnd() * 3)], 0, 0.42, 0);
-      m.scale.set(1, 0.6, 1);
-      m.rotation.set(rnd() * 3, rnd() * 3, 0);
+      const m = mesh(geo.small[o.id % 3], concrete[o.id % 3]);
+      m.rotation.y = rnd() * 6;
       g.add(m);
       return { root: g };
     },
-    debris_big() {
+    debris_big(o) {
       const g = new THREE.Group();
-      const m = mesh(geo.big, concrete[Math.floor(rnd() * 3)], 0, 1.1, 0);
-      m.rotation.y = (rnd() - 0.5) * 0.25;
-      const top = mesh(geo.bigTop, concrete[Math.floor(rnd() * 3)], (rnd() - 0.5) * 0.8, 2.6, (rnd() - 0.5) * 0.8);
-      top.rotation.set(0.3, rnd(), 0.25);
-      g.add(m, top);
+      const r = geo.big[o.id % 3];
+      g.add(mesh(r.stone, concrete[o.id % 3]), mesh(r.steel, steelRod));
+      g.rotation.y = (rnd() - 0.5) * 0.25;
       return { root: g };
     },
     falling(o) {

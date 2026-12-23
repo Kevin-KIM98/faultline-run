@@ -29,6 +29,7 @@ const PROP_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform vec3 uSunColor;
 uniform float uGloss;
+uniform sampler2D uNoise;
 varying vec3 vWorld;
 varying vec3 vPos;
 varying vec3 vN;
@@ -42,8 +43,16 @@ void main() {
   vec3 toP = vPos - cameraPosition;
   float dist = length(toP);
   vec3 V = toP / dist;
-  vec3 light = vec3(0.42, 0.37, 0.46) + uSunColor * max(dot(N, uSunDir), 0.0);
-  vec3 col = uColor * vTint * light;
+  vec3 light = mix(vec3(0.40, 0.36, 0.34), vec3(0.74, 0.65, 0.55), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) + uSunColor * max(dot(N, uSunDir), 0.0);
+  vec3 base = uColor * vTint;
+  #ifdef GRAIN
+    // 바위·콘크리트: 옆면은 가로로 쌓인 결, 윗면은 얼룩
+    vec2 guv = abs(N.y) > 0.75 ? vWorld.xz : vec2(vWorld.z + vWorld.x, vWorld.y * 2.6);
+    float g1 = texture2D(uNoise, guv / GRAIN).r;
+    float g2 = texture2D(uNoise, guv / (GRAIN * 0.2)).g;
+    base *= mix(1.0, 0.35 + 1.3 * smoothstep(0.25, 0.75, g1 * 0.6 + g2 * 0.4), GRAIN_AMOUNT);
+  #endif
+  vec3 col = base * light;
   // 젖은 표면 느낌: 비스듬히 볼수록 하늘이 비친다
   float F = uGloss * pow(1.0 - max(dot(N, -V), 0.0), 4.0);
   vec3 R = reflect(V, N);
@@ -59,8 +68,10 @@ uniform vec3 uColor;
 varying vec3 vPos;
 varying vec3 vCol;
 varying float vZ;
+varying vec2 vUv2;
 ${BEND_GLSL}
 void main() {
+  vUv2 = uv;
   vCol = uColor;
   #ifdef USE_INSTANCING
     vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
@@ -80,6 +91,8 @@ uniform float uOpacity;
 varying vec3 vPos;
 varying vec3 vCol;
 varying float vZ;
+varying vec2 vUv2;
+uniform sampler2D uMap;
 ${SKY_GLSL}
 ${FOG_GLSL}
 ${BEND_GLSL}
@@ -87,11 +100,15 @@ void main() {
   if (courseHidden(vZ)) discard;
   vec3 toP = vPos - cameraPosition;
   float dist = length(toP);
+  vec3 tint = vCol;
+  #ifdef HAS_MAP
+    tint *= texture2D(uMap, vUv2).rgb;
+  #endif
   #ifdef ADDITIVE
     float f = exp(-pow(dist * uFogDensity, 2.0));
-    gl_FragColor = vec4(vCol * f * uOpacity, 1.0);
+    gl_FragColor = vec4(tint * f * uOpacity, 1.0);
   #else
-    gl_FragColor = vec4(applyFog(vCol, toP / dist, dist), uOpacity);
+    gl_FragColor = vec4(applyFog(tint, toP / dist, dist), uOpacity);
   #endif
 }
 `;
@@ -111,6 +128,7 @@ export function propMaterial(shared, color, gloss = 0, options = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: PROP_VERT,
     fragmentShader: PROP_FRAG,
+    defines: options.grain ? { GRAIN: options.grain.toFixed(1), GRAIN_AMOUNT: (options.grainAmount ?? 1).toFixed(2) } : {}, // 무늬 한 번이 되풀이되는 길이(m), 300의 약수
     side: options.side ?? THREE.FrontSide,
     polygonOffset: !!options.offset,
     polygonOffsetFactor: -2,
@@ -120,6 +138,7 @@ export function propMaterial(shared, color, gloss = 0, options = {}) {
       uFogDensity: shared.uFogDensity,
       ...rangeUniforms(shared, options),
       uSunColor: shared.uSunColor,
+      uNoise: shared.uNoise,
       uColor: { value: new THREE.Color(color) },
       uGloss: { value: gloss },
     },
@@ -132,7 +151,7 @@ export function emitMaterial(shared, color, options = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: EMIT_VERT,
     fragmentShader: EMIT_FRAG,
-    defines: additive ? { ADDITIVE: 1 } : {},
+    defines: { ...(additive ? { ADDITIVE: 1 } : {}), ...(options.map ? { HAS_MAP: 1 } : {}) },
     side: options.side ?? THREE.FrontSide,
     transparent: additive || options.opacity !== undefined,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
@@ -146,6 +165,7 @@ export function emitMaterial(shared, color, options = {}) {
       ...rangeUniforms(shared, options),
       uColor: { value: color.clone() },
       uOpacity: { value: options.opacity ?? 1 },
+      uMap: { value: options.map ?? null },
     },
   });
 }

@@ -85,9 +85,10 @@ async function boot() {
 
   const noiseTex = makeNoiseTexture(renderer);
   const randTex = makeRandomTexture();
+  shared.uNoise = { value: noiseTex };
   const post = createPost(renderer, scene, camera);
   const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges });
-  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges });
+  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM: [courseCfg.sections[1].startM, course.jump.lip] });
   scene.add(road.mesh);
   const view = createCourseView({ scene, shared, track, game, billowCount: vfxCfg.wall.billows });
   const ruins = planRuins(vfxCfg.ruins, world.front, track.loopLengthM, ranges.cityEnd);
@@ -415,7 +416,7 @@ async function boot() {
     const shot = director.shot;
     if (shot) cine.apply(shot, car, carZ);
     hud.setCine(shot ? shot.name : '');
-    world.follow(carZ);
+    world.follow(carZ, d);
     world.updateLeans(base, leanOf);
     road.follow(car.x, carZ, car.braking ? 1 : 0);
     view.update(base, time, track.viewDistanceM, wallAdvance, !!shot);

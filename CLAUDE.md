@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: **M3 연출 완료, 사용자 승인 대기.** 승인 전에는 M4를 시작하지 않는다.
+- 현재 단계: **M4 차·소리 완료, 사용자 승인 대기.** 승인 전에는 M5를 시작하지 않는다.
 
 ## 실행·확인
 
@@ -29,8 +29,10 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/game.js`, `src/course.js` | 한 판의 규칙(붕괴 추격·충돌·점프·승패·이어 하기)과 코스(구간·커브·장애물 배치), 자동 운전. three.js 없음 → node 테스트 |
 | `src/courseView.js`, `src/materials.js` | 장애물·점프대·해안·터널·붕괴 벽 그리기, 공용 재질 |
 | `src/carPhysics.js` | 가속·조향·드리프트·부스터 계산. three.js 없음 |
-| `src/carModel.js` | 코드로 만든 임시 차 |
-| `src/world.js` | 하늘, 건물, 가로등, 간판, 보도 (300m 구간 × 4) |
+| `src/carModel.js`, `src/carBody.js`, `src/trafficModel.js` | 주인공 차와 교통 차량 (단면을 이어 만든 곡면, 독자 디자인) |
+| `src/audio.js`, `src/synth.js`, `src/engine.js` | 소리 재생, 파형 합성, 엔진 회전수. synth·engine은 브라우저 없음 |
+| `src/props.js`, `src/minimap.js` | 잔해·나무·표지판 모양, 미니맵 |
+| `src/world.js` | 하늘·먼 산, 건물, 가로수, 가로등, 간판, 보도 (300m 구간 × 4) |
 | `src/road.js` | 젖은 노면. 높음 = 거울 카메라 실시간 반사, 낮음 = 계산식 반사 |
 | `src/vfx.js`, `src/effects.js` | 불꽃·연기·먼지 입자와, 언제 무엇을 내보낼지. 게임 규칙은 읽기만 한다 |
 | `src/ruins.js` | 길가 건물이 언제 얼마나 기울어지는지. three.js 없음 |
@@ -39,7 +41,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라, 후처리, 추격 카메라 |
 | `src/dragSteer.js` | 화면을 누른 채 좌우로 끄는 조향 계산 (감도는 `data/controls.json`). three.js 없음 |
 | `src/input.js`, `src/hud.js`, `src/shared.js` | 입력, 화면 표시, 공용 셰이더·텍스처 |
-| `data/*.json` | 차·도로·화질·조작 감도·연출(`vfx`)·코스(구간, 붕괴, 충돌, 점프, 장애물 간격) 수치 |
+| `data/*.json` | 차·도로·화질·조작 감도·연출(`vfx`)·소리(`audio`)·코스(구간, 붕괴, 충돌, 점프, 장애물 간격) 수치 |
 | `vendor/three/` | Three.js 사본 (MIT). 수정하지 않는다 |
 
 ## 작업 규칙
@@ -69,5 +71,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 - 장애물 배치는 씨앗 고정(`data/course.json`의 seed). 배치·간격·피해량을 바꾸면 `tests/difficulty.test.mjs`(사람처럼 늦고 서툰 가상 운전자의 완주율)로 확인한다. 반응이 0초인 자동 운전 완주는 난이도의 근거가 못 된다.
 - 연출은 게임 안의 시간(`vfx.clock`)으로 흐른다. 슬로모션은 화면 진행만 늦추므로 기록 시간에 영향이 없다. 연기는 길 가운데를 가리지 않게 옆이나 위로 보낸다.
 - 물보라(`sprayMax`)와 연기(`smokeMax`)를 합쳐 기획서 입자 상한(높음 4,000 / 낮음 600)을 넘지 않는다.
+- 차체의 바퀴집·검은 하부·이음새는 `carModel.js`의 `PAINT_GLSL`이 위치를 보고 칠한다. 바퀴 위치를 바꾸면 함께 맞는다.
+- 터널 울림 파형은 기기의 `sampleRate`로 만들어야 한다. 다르면 소리 전체가 나지 않는다.
 - 폰 셰이더 정밀도 문제를 피하려고 무작위 값은 `sin` 해시 대신 텍스처에서 읽는다 (후처리 제외).
 - 캡처 환경은 GPU가 없어 fps가 낮게 나온다. 실제 성능은 실기기에서만 판단한다.
