@@ -45,8 +45,12 @@ export function createCar(cfg, track) {
     drifting: false,
     braking: false,
     boosting: false,
-    boostPct: cfg.boost.m1StartPct,
+    boostPct: cfg.boost.startPct,
     distance: 0,
+    y: 0, // 노면에서 뜬 높이 (점프)
+    vy: 0,
+    airborne: false,
+    impact: 0, // 충돌 직후 1 → 서서히 0 (카메라 흔들림용)
     maxSpeed: 0,
     wallHit: 0, // 벽에 닿은 직후 1 → 서서히 0
     _boostHeld: false,
@@ -61,8 +65,12 @@ export function createCar(cfg, track) {
       car.drifting = false;
       car.braking = false;
       car.boosting = false;
-      car.boostPct = cfg.boost.m1StartPct;
+      car.boostPct = cfg.boost.startPct;
       car.distance = 0;
+      car.y = 0;
+      car.vy = 0;
+      car.airborne = false;
+      car.impact = 0;
       car.maxSpeed = 0;
       car.wallHit = 0;
       car._boostHeld = false;
@@ -79,7 +87,7 @@ export function createCar(cfg, track) {
       return ups.length + 1;
     },
 
-    // input: { steer: -1..1, brake: bool, boost: bool }
+    // input: { steer: -1..1, brake: bool, boost: bool, push: 커브가 차를 바깥으로 미는 속도(m/s) }
     update(dt, input) {
       const st = cfg.steering;
       const dr = cfg.drift;
@@ -103,14 +111,16 @@ export function createCar(cfg, track) {
       }
 
       // 브레이크·드리프트
-      car.braking = !!input.brake;
+      car.braking = !!input.brake && !car.airborne;
       const wantDrift =
         car.braking && Math.abs(target) >= dr.minSteerInput && car.speed >= dr.minSpeedKmh * KMH;
       // 드리프트는 한번 걸리면 브레이크를 떼거나 속도가 떨어질 때까지 유지
       car.drifting = wantDrift || (car.drifting && car.braking && car.speed >= dr.minSpeedKmh * KMH * 0.8);
 
       const vmax = car.boosting ? car.vBoost : car.vTop;
-      if (car.braking) {
+      if (car.airborne) {
+        // 공중에서는 속도가 그대로 유지된다
+      } else if (car.braking) {
         const decel = car.drifting ? dr.decelMs2 : cfg.brake.decelMs2;
         const floor = cfg.brake.minSpeedKmh * KMH;
         if (car.speed > floor) car.speed = Math.max(floor, car.speed - decel * dt);
@@ -128,7 +138,8 @@ export function createCar(cfg, track) {
       const ratio = Math.min(1, car.speed / car.vTop);
       let maxLat = st.maxLateralSpeedLowMs + (st.maxLateralSpeedHighMs - st.maxLateralSpeedLowMs) * ratio;
       maxLat *= Math.min(1, car.speed / (30 * KMH)); // 거의 멈춰 있으면 옆으로 못 간다
-      let latTarget = car.steer * maxLat;
+      if (car.airborne) maxLat *= st.airControl;
+      let latTarget = car.steer * maxLat + (car.airborne ? 0 : input.push || 0);
       let grip = st.grip;
       if (car.drifting) {
         latTarget *= dr.lateralSpeedMult;
@@ -142,6 +153,7 @@ export function createCar(cfg, track) {
         car.lateralVel = 0;
       }
       car.wallHit = Math.max(0, car.wallHit - dt * 3);
+      car.impact = Math.max(0, car.impact - dt * 2.2);
 
       // 드리프트 각과 보이는 방향
       const slipTarget = car.drifting ? Math.sign(target || car.slip || 1) * dr.slipAngleDeg * (Math.PI / 180) : 0;
@@ -151,7 +163,7 @@ export function createCar(cfg, track) {
 
       // 부스터 충전
       if (!car.boosting) {
-        let charge = bo.m1PassiveChargePctPerSec;
+        let charge = bo.passiveChargePctPerSec;
         if (car.drifting) charge += bo.driftChargePctPerSec;
         car.boostPct = Math.min(100, car.boostPct + charge * dt);
       }

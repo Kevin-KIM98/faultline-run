@@ -18,7 +18,8 @@
     "maxLateralSpeedHighMs": 12.5,
     "grip": 9.0,
     "visualYawGain": 2.4,
-    "bodyRollDeg": 3.5
+    "bodyRollDeg": 3.5,
+    "airControl": 0.25
   },
   "drift": {
     "minSpeedKmh": 80,
@@ -37,8 +38,8 @@
     "minActivatePct": 30,
     "driftChargePctPerSec": 10,
     "nearMissChargePct": 15,
-    "m1StartPct": 100,
-    "m1PassiveChargePctPerSec": 4
+    "startPct": 0,
+    "passiveChargePctPerSec": 0
   },
   "gearUpperKmh": [55, 100, 145, 190, 235, 275]
 }

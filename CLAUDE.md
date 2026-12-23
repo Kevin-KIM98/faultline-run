@@ -5,33 +5,36 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: **M1 시험판 완료, 사용자 승인 대기.** 승인 전에는 M2를 시작하지 않는다.
+- 현재 단계: **M2 코스 뼈대 완료, 사용자 승인 대기.** 승인 전에는 M3를 시작하지 않는다.
 
 ## 실행·확인
 
 ```bash
 python3 -m http.server 8080        # http://localhost:8080 (file:// 로는 열리지 않음)
-node --test tests/*.test.mjs       # 차 수치 검증 (0→100, 최고 속도, 부스터, 드리프트)
-node tools/capture.mjs <폴더>          # PC·폰 화면을 띄워 조작 확인 + 캡처 + 콘솔 오류 수 (약 7분)
-node tools/capture.mjs <폴더> --quick  # 주행 장면 2장만 (약 1분)
+node --test tests/*.test.mjs       # 차 수치 + 코스 규칙 검증 (자동 운전 완주 포함, 1초)
+node tools/capture.mjs <폴더>          # PC·폰으로 완주·실패·조작 확인 + 캡처 + 콘솔 오류 수 (약 2분)
+node tools/capture.mjs <폴더> --hires  # 같은 확인을 2배 해상도 캡처로 (사용자에게 보여 줄 때, 6분 이상)
+node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리기
 ```
 
-- 주소 뒤에 `?q=high` / `?q=low` 로 화질 지정, `?touch` 로 PC에서도 터치 버튼 표시.
-- 점검용으로 `window.__game` (car, applyQuality, fps)이 열려 있다. 게임 로직에서는 쓰지 않는다.
+- 주소 뒤에 `?q=high` / `?q=low` 로 화질 지정, `?touch` 로 PC에서도 터치 버튼 표시, `?bot` 으로 자동 운전.
+- 점검용으로 `window.__game` (game, warp(거리), fastForward(초), setBot, setTimeScale)이 열려 있다. 게임 로직에서는 쓰지 않는다.
 
 ## 폴더
 
 | 위치 | 내용 |
 |---|---|
 | `index.html`, `src/style.css` | 화면 틀, 주행 화면 표시, 터치 버튼, 시작 화면 |
-| `src/main.js` | 부팅, 게임 루프(물리 1/120초 고정), 화질 전환, 300m 되감기 |
-| `src/carPhysics.js` | 가속·조향·드리프트·부스터 계산. three.js를 쓰지 않아 node에서 테스트 가능 |
+| `src/main.js` | 부팅, 게임 루프(물리 1/120초 고정), 화질 전환, 300m 되감기, 결과 화면·최고 기록 |
+| `src/game.js`, `src/course.js` | 한 판의 규칙(붕괴 추격·충돌·점프·승패·이어 하기)과 코스(구간·커브·장애물 배치), 자동 운전. three.js 없음 → node 테스트 |
+| `src/courseView.js`, `src/materials.js` | 장애물·점프대·해안·터널·붕괴 벽 그리기, 공용 재질 |
+| `src/carPhysics.js` | 가속·조향·드리프트·부스터 계산. three.js 없음 |
 | `src/carModel.js` | 코드로 만든 임시 차 |
 | `src/world.js` | 하늘, 건물, 가로등, 간판, 보도 (300m 구간 × 4) |
 | `src/road.js` | 젖은 노면. 높음 = 거울 카메라 실시간 반사, 낮음 = 계산식 반사 |
 | `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라, 후처리, 추격 카메라 |
 | `src/input.js`, `src/hud.js`, `src/shared.js` | 입력, 화면 표시, 공용 셰이더·텍스처 |
-| `data/*.json` | 차·도로·화질 수치 |
+| `data/*.json` | 차·도로·화질·코스(구간, 붕괴, 충돌, 점프, 장애물 간격) 수치 |
 | `vendor/three/` | Three.js 사본 (MIT). 수정하지 않는다 |
 
 ## 작업 규칙
@@ -56,5 +59,8 @@ node tools/capture.mjs <폴더> --quick  # 주행 장면 2장만 (약 1분)
   → 풍경·노면 무늬는 300m마다 똑같이 되풀이돼야 한다 (노이즈 나눗값이 300의 약수인 이유).
 - 색은 선형 HDR로 그린 뒤 `src/post.js` 마지막 단계에서 톤 매핑·색보정·sRGB 변환을 한 번에 한다.
 - 하늘 색 계산식(`SKY_GLSL`)을 하늘·안개·건물 유리·낮음 화질 반사가 함께 쓴다. 분위기를 바꿀 때는 여기부터.
+- 커브는 실제로 길을 꺾지 않고 셰이더가 앞쪽을 옆으로 휜다(`BEND_GLSL`, `uBend`). 새 재질은 `materials.js`의 `propMaterial`/`emitMaterial`로 만들어야 함께 휜다. three.js 기본 재질은 휘지 않는다.
+- 코스의 특정 거리에만 보이는 것은 재질의 `show`/`hide` 거리 범위로 처리한다 (끊긴 도로, 해안, 터널).
+- 장애물 배치는 씨앗 고정(`data/course.json`의 seed). 간격을 바꾸면 `node --test`의 자동 운전 완주 테스트로 "피할 수 없는 줄"이 생기지 않았는지 확인한다.
 - 폰 셰이더 정밀도 문제를 피하려고 무작위 값은 `sin` 해시 대신 텍스처에서 읽는다 (후처리 제외).
 - 캡처 환경은 GPU가 없어 fps가 낮게 나온다. 실제 성능은 실기기에서만 판단한다.

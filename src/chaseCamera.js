@@ -23,6 +23,7 @@ export function createChaseCamera(camera) {
   let dist = SET.distance;
   let fov = SET.fovBase;
   let boost = 0;
+  let camY = 0;
 
   return {
     settings: SET,
@@ -33,8 +34,10 @@ export function createChaseCamera(camera) {
       camX = car.x * SET.followX;
       yaw = 0;
       roll = 0;
+      camY = 0;
     },
-    update(dt, car, carZ, time) {
+    // danger: 붕괴가 가까운 정도 0~1
+    update(dt, car, carZ, time, danger = 0) {
       const ratio = Math.min(1.1, car.speed / car.vTop);
       boost += ((car.boosting ? 1 : 0) - boost) * Math.min(1, dt * 4);
 
@@ -47,13 +50,14 @@ export function createChaseCamera(camera) {
       fov += (fovTarget - fov) * Math.min(1, dt * 4);
 
       // 고속·부스터 때의 잔떨림
-      const shake = (ratio * ratio * 0.012 + boost * 0.03) * Math.min(1, car.speed / 20) + car.wallHit * 0.08;
+      const shake = (ratio * ratio * 0.012 + boost * 0.03) * Math.min(1, car.speed / 20) + car.wallHit * 0.08 + car.impact * 0.22 + danger * danger * 0.05;
       const sx = (Math.sin(time * 47.0) + Math.sin(time * 71.3)) * shake;
       const sy = (Math.sin(time * 53.7) + Math.sin(time * 83.1)) * shake;
 
       // 드리프트하면 차 뒤쪽으로 살짝 돌아 들어간다
-      camera.position.set(camX - Math.sin(yaw) * dist + sx, SET.height + sy, carZ + Math.cos(yaw) * dist);
-      look.set(camX * 0.35 + car.x * 0.65 + Math.sin(yaw) * SET.lookAhead, SET.lookHeight, carZ - SET.lookAhead);
+      camY += (Math.max(-6, car.y) * 0.75 - camY) * Math.min(1, dt * 5);
+      camera.position.set(camX - Math.sin(yaw) * dist + sx, SET.height + camY + sy, carZ + Math.cos(yaw) * dist);
+      look.set(camX * 0.35 + car.x * 0.65 + Math.sin(yaw) * SET.lookAhead, SET.lookHeight + camY * 0.8, carZ - SET.lookAhead);
       camera.up.set(Math.sin(roll), Math.cos(roll), 0);
       camera.lookAt(look);
       if (Math.abs(camera.fov - fov) > 0.01) {

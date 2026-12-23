@@ -1,0 +1,69 @@
+{
+  "_comment": "코스 규칙. 기획서 6~8장 기준. 거리 단위 m, 속도 km/h.",
+  "lengthM": 4200,
+  "runOutM": 260,
+  "durability": 100,
+  "seed": 4200,
+  "sections": [
+    { "id": "city", "name": "도심", "startM": 0, "endM": 900 },
+    { "id": "collapse", "name": "붕괴 거리", "startM": 900, "endM": 1900 },
+    { "id": "blast", "name": "폭발 대로", "startM": 1900, "endM": 2600 },
+    { "id": "gap", "name": "끊긴 도로", "startM": 2600, "endM": 2900 },
+    { "id": "coast", "name": "해안도로", "startM": 2900, "endM": 3800 },
+    { "id": "tunnel", "name": "터널", "startM": 3800, "endM": 4200 }
+  ],
+  "collapse": {
+    "startGapM": 120,
+    "baseKmh": 166,
+    "farGapM": 200,
+    "farKmh": 187,
+    "nearGapM": 40,
+    "nearKmh": 155,
+    "dangerGapM": 80
+  },
+  "collision": {
+    "small": { "speedLossPct": 25, "damage": 10 },
+    "big": { "speedLossPct": 70, "damage": 35 },
+    "headOnOverlapM": 0.5,
+    "invulnerableSec": 0.6
+  },
+  "nearMiss": { "maxGapM": 0.9, "minSpeedKmh": 100 },
+  "jump": {
+    "lipM": 2650,
+    "rampLengthM": 10,
+    "angleDeg": 5,
+    "gapM": 60,
+    "landingStraightM": 170,
+    "noticeFromM": 400,
+    "safeSpeedKmh": 220,
+    "gravityMs2": 9.81,
+    "fallFailDepthM": 3
+  },
+  "curves": [
+    { "startM": 2960, "endM": 3190, "radiusM": 420, "dir": 1 },
+    { "startM": 3250, "endM": 3470, "radiusM": 380, "dir": -1 },
+    { "startM": 3530, "endM": 3750, "radiusM": 450, "dir": 1 }
+  ],
+  "curveEaseM": 70,
+  "curvePushSec": 0.3,
+  "checkpoint": { "atM": 2150, "speedKmh": 200, "minDurability": 50 },
+  "stars": { "twoStarSec": 85, "threeStarDurability": 70 },
+  "explosion": { "warnSec": 1.2, "leadSec": 0.25, "blastSec": 0.45 },
+  "traffic": { "speedKmh": 90, "activateM": 220 },
+  "falling": { "triggerM": 170, "fallSec": 0.9, "solidAfter": 0.6, "heightM": 28 },
+  "shapes": {
+    "traffic": { "cls": "big", "halfW": 0.95, "halfL": 2.2 },
+    "debris_small": { "cls": "small", "halfW": 0.7, "halfL": 0.7 },
+    "crack": { "cls": "small", "halfW": 1.2, "halfL": 1.5 },
+    "debris_big": { "cls": "big", "halfW": 1.5, "halfL": 1.5 },
+    "falling": { "cls": "big", "halfW": 1.5, "halfL": 1.5 },
+    "hole": { "cls": "big", "halfW": 1.65, "halfL": 9 },
+    "blast": { "cls": "big", "halfW": 0, "halfL": 7 }
+  },
+  "obstacles": {
+    "city": { "fromM": 140, "toM": 790, "rowGapM": [70, 100], "maxBlocked": 2, "types": { "traffic": 1 } },
+    "collapse": { "fromM": 940, "toM": 1870, "rowGapM": [42, 62], "maxBlocked": 2, "types": { "debris_small": 0.4, "crack": 0.15, "debris_big": 0.22, "falling": 0.23 } },
+    "blast": { "fromM": 1950, "toM": 2530, "rowGapM": [95, 130], "maxBlocked": 3, "types": { "blast": 1 } },
+    "coast": { "fromM": 2960, "toM": 3760, "rowGapM": [66, 96], "maxBlocked": 2, "types": { "hole": 0.55, "debris_small": 0.45 } }
+  }
+}

@@ -1,5 +1,6 @@
-// 직접 실행해 확인하는 스크립트: PC·폰 가로 화면을 띄워 조작을 눌러 보고, 캡처와 콘솔 오류 수를 남긴다.
-// 사용: node tools/capture.mjs [출력 폴더]   (Playwright + Chromium 필요)
+// 직접 실행해 확인하는 스크립트: PC·폰 가로 화면으로 코스를 처음부터 끝까지 달려 보고, 캡처와 콘솔 오류 수를 남긴다.
+// 사용: node tools/capture.mjs [출력 폴더] [--only=이름,이름] [--hires]   (Playwright + Chromium 필요, 약 2분)
+// 장면들은 서로 다른 창에서 동시에 돈다. 먼 구간까지는 화면을 그리지 않고 규칙만 빨리 돌려서(fastForward) 이동한다.
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, resolve, normalize } from 'node:path';
@@ -8,7 +9,9 @@ import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const OUT = resolve(process.argv[2] || join(ROOT, 'docs', 'captures'));
+const args = process.argv.slice(2);
+const OUT = resolve(args.find((a) => !a.startsWith('--')) || join(ROOT, 'docs', 'captures'));
+const ONLY = (args.find((a) => a.startsWith('--only=')) || '').slice(7);
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 
 const server = http.createServer(async (req, res) => {
@@ -29,7 +32,6 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 await mkdir(OUT, { recursive: true });
 
-const QUICK = process.argv.includes('--quick');
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const report = { errors: [], checks: [] };
 const check = (name, ok, detail = '') => {
@@ -37,9 +39,14 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? '통과' : '실패'}  ${name}${detail ? '  — ' + detail : ''}`);
 };
 
-async function open(label, contextOptions, url = base) {
+const DSF = args.includes('--hires') ? 2 : 1; // --hires: 사람에게 보여 줄 2배 해상도 캡처 (GPU 없는 환경에서는 6분 이상)
+const PC = { viewport: { width: 1280, height: 720 }, deviceScaleFactor: DSF };
+const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
+
+async function open(label, contextOptions, query = '') {
   const context = await browser.newContext(contextOptions);
   const page = await context.newPage();
+  page.setDefaultTimeout(180000); // GPU 없는 환경에서는 한 프레임이 몇 초씩 걸린다
   page.on('console', (m) => {
     if (m.type() === 'error') report.errors.push(`[${label}] console: ${m.text()}`);
     if (m.type() === 'warning') console.log(`  (경고 ${label}) ${m.text().slice(0, 200)}`);
@@ -49,7 +56,7 @@ async function open(label, contextOptions, url = base) {
   page.on('response', (r) => {
     if (r.status() >= 400) report.errors.push(`[${label}] http ${r.status()}: ${r.url()}`);
   });
-  await page.goto(url);
+  await page.goto(base + query);
   await page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled, null, { timeout: 120000 });
   return { context, page };
 }
@@ -65,171 +72,246 @@ const frames = (page, n) =>
   );
 const state = (page) =>
   page.evaluate(() => {
-    const c = window.__game.car;
-    return { kmh: c.speedKmh, x: c.x, drifting: c.drifting, boosting: c.boosting, boostPct: c.boostPct, quality: window.__game.quality, distance: c.distance };
+    const g = window.__game.game;
+    const c = g.car;
+    return { kmh: c.speedKmh, x: c.x, y: c.y, drifting: c.drifting, boosting: c.boosting, boostPct: c.boostPct, airborne: c.airborne, distance: c.distance, phase: g.phase, failReason: g.failReason, durability: g.durability, gap: g.gap, time: g.time, stars: g.stars, continued: g.continued, canContinue: g.canContinue, quality: window.__game.quality, section: g.sectionIndex, jump: g.stats.jumpDistance, hits: g.stats.hits };
   });
-const setSpeed = (page, kmh) => page.evaluate((v) => (window.__game.car.speed = v / 3.6), kmh);
-const shot = async (page, name) => {
+// 조건이 될 때까지 규칙만 빨리 돌린다 (조건은 브라우저 안에서 평가되는 식)
+const runUntil = (page, condition, maxSec = 150) =>
+  page.evaluate(
+    ([condition, maxSec]) => {
+      const G = window.__game;
+      const g = G.game;
+      const test = new Function('g', 'car', `return (${condition});`);
+      for (let t = 0; t < maxSec && g.phase === 'running' && !test(g, g.car); t += 1 / 30) G.fastForward(1 / 30);
+      return test(g, g.car);
+    },
+    [condition, maxSec],
+  );
+// 멈춘 채로 몇 프레임 그린 뒤 찍는다 (카메라·잔상이 자리를 잡도록)
+async function shot(page, name, { freeze = true, settle = 2 } = {}) {
+  if (freeze) await page.evaluate(() => (window.__game.setTimeScale(0), window.__game.settleCamera()));
+  await frames(page, settle);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
+  if (freeze) await page.evaluate(() => window.__game.setTimeScale(1));
   console.log(`  캡처 ${name}.png`);
+}
+const waitResult = (page) => page.waitForFunction(() => window.__game.resultVisible, null, { timeout: 90000 });
+
+// ── 장면들
+const scenarios = {
+  // 자동 운전으로 완주하며 구간마다 캡처 (PC, 화질 높음)
+  async pcRun() {
+    const { context, page } = await open('PC 완주', PC, '?bot');
+    await frames(page, 3);
+    await page.screenshot({ path: join(OUT, 'pc-01-start.png') });
+    await page.click('#btn-start');
+    let s = await state(page);
+    check('PC: 기본 화질은 높음', s.quality === 'high', s.quality);
+    await runUntil(page, 'car.distance > 330 && g.course.obstacles.some(o => o.type === "traffic" && !o.gone && o.d - car.distance > 25 && o.d - car.distance < 70)');
+    await shot(page, 'pc-02-city');
+    await runUntil(page, 'car.distance > 1000 && g.course.obstacles.some(o => o.type === "falling" && o.state === "falling" && o.timer > 0.35)');
+    await shot(page, 'pc-03-collapse');
+    await runUntil(page, 'g.course.obstacles.some(o => o.type === "blast" && o.state === "warn" && o.timer > 0.55)');
+    await shot(page, 'pc-04-blast-warning');
+    await runUntil(page, 'g.course.obstacles.some(o => o.type === "blast" && o.state === "blast" && o.timer > 0.12)');
+    await shot(page, 'pc-05-blast');
+    await runUntil(page, 'car.distance > g.course.jump.lip - 170');
+    await shot(page, 'pc-06-jump-notice');
+    s = await state(page);
+    check('점프 400m 전부터 안내가 보인다', await page.isVisible('#notice'), await page.textContent('#notice'));
+    await runUntil(page, 'car.airborne && car.distance > g.course.jump.lip + 28');
+    await shot(page, 'pc-07-jump');
+    s = await state(page);
+    check('점프대에서 차가 뜬다', s.airborne && s.y > 0.5, `높이 ${s.y.toFixed(1)}m, ${s.kmh.toFixed(0)}km/h`);
+    await runUntil(page, 'car.distance > 3120');
+    await shot(page, 'pc-08-coast');
+    await runUntil(page, 'car.distance > 3690');
+    await shot(page, 'pc-09-tunnel-entrance');
+    await runUntil(page, 'car.distance > 4010');
+    await shot(page, 'pc-10-tunnel');
+    await runUntil(page, 'g.phase !== "running"');
+    await waitResult(page);
+    await shot(page, 'pc-11-result', { freeze: false, settle: 2 });
+    s = await state(page);
+    check('자동 운전이 처음부터 끝까지 완주한다', s.phase === 'finished' && s.jump >= 60, `${s.time.toFixed(1)}초, 별 ${s.stars}, 내구도 ${s.durability}, 점프 ${s.jump.toFixed(0)}m`);
+    check('결과 화면: 탈출 성공 + 별점', (await page.textContent('#result-title')) === '탈출 성공' && (await page.isVisible('#result-stars')));
+    const best = await page.evaluate(() => JSON.parse(localStorage.getItem('faultline.best')));
+    check('최고 기록이 저장된다', best && Math.abs(best.time - s.time) < 0.01, best ? `${best.time.toFixed(2)}초` : '없음');
+    await page.keyboard.press('Enter');
+    await frames(page, 2);
+    s = await state(page);
+    check('결과 화면에서 Enter로 다시 시작', s.phase === 'running' && s.distance < 100 && !(await page.isVisible('#result')), `${s.distance.toFixed(0)}m`);
+    await context.close();
+  },
+
+  // 폰 가로 화면 (화질 낮음 기본) 완주
+  async phoneRun() {
+    const { context, page } = await open('폰 완주', PHONE, '?bot');
+    await frames(page, 3);
+    await page.screenshot({ path: join(OUT, 'phone-01-start.png') });
+    await page.tap('#btn-start');
+    let s = await state(page);
+    check('폰: 기본 화질은 낮음', s.quality === 'low', s.quality);
+    check('폰: 터치 버튼이 보인다', await page.isVisible('#touch'));
+    await runUntil(page, 'car.distance > 1000 && g.course.obstacles.some(o => (o.type === "debris_big" || o.type === "falling") && !o.gone && o.state !== "idle" || o.type === "debris_big" && !o.gone && o.d - car.distance > 25 && o.d - car.distance < 70)');
+    await shot(page, 'phone-02-collapse');
+    await runUntil(page, 'g.course.obstacles.some(o => o.type === "blast" && o.state === "warn" && o.timer > 0.55)');
+    await shot(page, 'phone-03-blast-warning');
+    await runUntil(page, 'car.airborne && car.distance > g.course.jump.lip + 28');
+    await shot(page, 'phone-04-jump');
+    await runUntil(page, 'car.distance > 3340');
+    await shot(page, 'phone-05-coast');
+    await runUntil(page, 'car.distance > 3950');
+    await shot(page, 'phone-06-tunnel');
+    await runUntil(page, 'g.phase !== "running"');
+    await waitResult(page);
+    await shot(page, 'phone-07-result', { freeze: false, settle: 2 });
+    s = await state(page);
+    check('폰: 자동 운전 완주 + 결과 화면', s.phase === 'finished' && (await page.isVisible('#result')), `${s.time.toFixed(1)}초, 별 ${s.stars}`);
+    await page.tap('#btn-retry');
+    await frames(page, 2);
+    s = await state(page);
+    check('폰: 다시 하기 버튼', s.phase === 'running' && s.distance < 100);
+    await context.close();
+  },
+
+  // 사람이 누르는 조작 (PC 키보드)
+  async pcControls() {
+    const { context, page } = await open('PC 조작', PC, '?q=low');
+    await page.click('#btn-start');
+    await page.waitForFunction(() => window.__game.car.speedKmh > 60, null, { timeout: 60000 });
+    check('PC: 시작하면 스스로 가속한다', true);
+    const x0 = (await state(page)).x;
+    await page.keyboard.down('ArrowRight');
+    await page.waitForFunction((x0) => window.__game.car.x > x0 + 1.5, x0, { timeout: 30000 }).catch(() => {});
+    await page.keyboard.up('ArrowRight');
+    let s = await state(page);
+    check('PC: → 키로 오른쪽 이동', s.x > x0 + 1.5, `x ${x0.toFixed(1)} → ${s.x.toFixed(1)}`);
+    await page.evaluate(() => window.__game.warp(3810, 260)); // 장애물 없는 터널에서 드리프트·부스터 확인
+    const b0 = (await state(page)).boostPct;
+    await page.keyboard.down('ArrowDown');
+    await page.keyboard.down('ArrowLeft');
+    await page.evaluate(() => window.__game.fastForward(0.4));
+    s = await state(page);
+    const drifted = s.drifting;
+    await page.evaluate(() => window.__game.fastForward(2.9));
+    await page.keyboard.up('ArrowDown');
+    await page.keyboard.up('ArrowLeft');
+    s = await state(page);
+    check('PC: 브레이크 + 조향 = 드리프트, 부스터 충전', drifted && s.boostPct >= b0 + 25, `${b0.toFixed(0)}% → ${s.boostPct.toFixed(0)}%`);
+    await page.keyboard.down('ShiftLeft');
+    await page.evaluate(() => window.__game.fastForward(0.3));
+    s = await state(page);
+    await page.keyboard.up('ShiftLeft');
+    check('PC: Shift로 부스터 발동', s.boosting, `${s.kmh.toFixed(0)}km/h`);
+    await page.keyboard.press('KeyQ');
+    await frames(page, 2);
+    check('PC: Q로 화질 전환', (await state(page)).quality === 'high');
+    await page.keyboard.press('KeyR');
+    await frames(page, 2);
+    s = await state(page);
+    check('PC: R로 다시 시작', s.distance < 60 && s.phase === 'running', `${s.distance.toFixed(0)}m`);
+    await context.close();
+  },
+
+  // 폰 터치 조작
+  async phoneControls() {
+    const { context, page } = await open('폰 조작', PHONE, '');
+    await page.tap('#btn-start');
+    await page.waitForFunction(() => window.__game.car.speedKmh > 60, null, { timeout: 60000 });
+    const press = (action, type) => page.dispatchEvent(`[data-action="${action}"]`, type, { pointerId: action.length, bubbles: true });
+    const x0 = (await state(page)).x;
+    await press('left', 'pointerdown');
+    await page.evaluate(() => window.__game.fastForward(0.5));
+    await press('left', 'pointerup');
+    let s = await state(page);
+    check('폰: ◀ 버튼으로 왼쪽 이동', s.x < x0 - 1.5, `x ${x0.toFixed(1)} → ${s.x.toFixed(1)}`);
+    await page.evaluate(() => window.__game.warp(3810, 260));
+    await press('brake', 'pointerdown');
+    await press('right', 'pointerdown');
+    await page.evaluate(() => window.__game.fastForward(3.3));
+    await press('brake', 'pointerup');
+    await press('right', 'pointerup');
+    s = await state(page);
+    check('폰: 브레이크 + ▶ 드리프트로 부스터 충전', s.boostPct >= 25, `${s.boostPct.toFixed(0)}%`);
+    await press('boost', 'pointerdown');
+    await page.evaluate(() => window.__game.fastForward(0.3));
+    s = await state(page);
+    await press('boost', 'pointerup');
+    check('폰: 부스터 버튼', s.boosting, `${s.kmh.toFixed(0)}km/h`);
+    await shot(page, 'phone-08-touch-controls');
+    await page.tap('#btn-quality');
+    await frames(page, 2);
+    check('폰: 화질 버튼으로 높음 전환', (await state(page)).quality === 'high');
+    await context.close();
+    // 세로로 들면 돌려 달라는 안내
+    const portrait = await open('폰 세로', { ...PHONE, viewport: { width: 390, height: 844 } }, '');
+    check('폰 세로: 가로로 돌리라는 안내', await portrait.page.isVisible('#rotate'));
+    await portrait.context.close();
+  },
+
+  // 실패 3가지와 이어 하기
+  async failures() {
+    const { context, page } = await open('실패', PC, '?q=low');
+    await page.click('#btn-start');
+    // 1) 붕괴에 따라잡힘: 브레이크만 밟고 있기
+    await page.keyboard.down('ArrowDown');
+    await runUntil(page, 'false', 60);
+    await page.keyboard.up('ArrowDown');
+    await waitResult(page);
+    let s = await state(page);
+    check('실패: 붕괴에 따라잡힘', s.phase === 'failed' && s.failReason === 'caught', await page.textContent('#result-title'));
+    check('4구간 전 실패에는 이어 하기가 없다', !(await page.isVisible('#btn-continue')));
+    await shot(page, 'pc-12-fail-caught', { freeze: false, settle: 2 });
+    // 2) 내구도 0: 자동 운전 없이 직진
+    await page.click('#btn-retry');
+    await runUntil(page, 'false', 120);
+    s = await state(page);
+    check('실패: 피하지 않고 직진하면 부서지거나 따라잡힌다', s.phase === 'failed', `${s.failReason} @${s.distance.toFixed(0)}m, 충돌 ${s.hits}회`);
+    await waitResult(page);
+    // 3) 점프 실패 → 이어 하기
+    await page.keyboard.press('KeyR');
+    await page.evaluate(() => window.__game.setBot(true));
+    await runUntil(page, 'car.distance > g.course.jump.lip - 95');
+    await page.evaluate(() => window.__game.setBot(false));
+    await page.keyboard.down('ArrowDown');
+    await runUntil(page, 'car.y < -1.2', 20);
+    await shot(page, 'pc-13-fall');
+    await runUntil(page, 'false', 20);
+    await page.keyboard.up('ArrowDown');
+    await waitResult(page);
+    s = await state(page);
+    check('실패: 속도가 모자라면 끊긴 도로로 추락', s.failReason === 'fall', `${s.kmh.toFixed(0)}km/h`);
+    check('4구간 이후 실패에는 이어 하기가 있다', await page.isVisible('#btn-continue'));
+    await shot(page, 'pc-14-fail-continue', { freeze: false, settle: 2 });
+    await page.click('#btn-continue');
+    await frames(page, 2);
+    s = await state(page);
+    check('이어 하기: 4구간 직전(2,150m)에서 다시 출발', s.phase === 'running' && s.continued && Math.abs(s.distance - 2150) < 30, `${s.distance.toFixed(0)}m`);
+    await page.evaluate(() => window.__game.setBot(true));
+    await runUntil(page, 'g.phase !== "running"');
+    await waitResult(page);
+    s = await state(page);
+    const best = await page.evaluate(() => localStorage.getItem('faultline.best'));
+    check('이어 하기로 도착하면 기록이 남지 않는다', s.phase === 'finished' && best === null, await page.textContent('#result-lead'));
+    await context.close();
+  },
 };
 
-// ───────── 빠른 확인: 주행 장면만
-if (QUICK) {
-  for (const [label, opts] of [
-    ['quick-pc-high', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }],
-    ['quick-phone-low', { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }],
-  ]) {
-    const { context, page } = await open(label, opts);
-    await page.click('#btn-start');
-    await setSpeed(page, 265);
-    await frames(page, 22);
-    await shot(page, label);
-    await context.close();
-  }
-  await browser.close();
-  server.close();
-  console.log(`콘솔·네트워크 오류 ${report.errors.length}건`);
-  report.errors.forEach((e) => console.log('  ' + e));
-  process.exit(report.errors.length ? 1 : 0);
-}
-
-// ───────── PC (키보드, 높음 화질이 기본)
-{
-  const { context, page } = await open('pc', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 2 });
-  let s = await state(page);
-  check('PC 기본 화질은 높음', s.quality === 'high', s.quality);
-  await shot(page, 'pc-0-start');
-  await page.click('#btn-start');
-  await frames(page, 6);
-  s = await state(page);
-  check('PC: 시작하면 스스로 가속', s.kmh > 1, `${s.kmh.toFixed(0)}km/h`);
-
-  await setSpeed(page, 265);
-  await frames(page, 25);
-  await shot(page, 'pc-1-high-cruise');
-
-  const x0 = (await state(page)).x;
-  await page.keyboard.down('ArrowRight');
-  await frames(page, 6);
-  await page.keyboard.up('ArrowRight');
-  s = await state(page);
-  check('PC: → 키로 오른쪽 이동', s.x > x0 + 0.3, `x ${x0.toFixed(2)} → ${s.x.toFixed(2)}`);
-
-  await setSpeed(page, 230);
-  const pctBefore = (await page.evaluate(() => (window.__game.car.boostPct = 20), null), 20);
-  await page.keyboard.down('ArrowLeft');
-  await page.keyboard.down('Space');
-  await frames(page, 9);
-  s = await state(page);
-  check('PC: 브레이크+조향 → 드리프트, 부스터 충전', s.drifting && s.boostPct > pctBefore, `drifting=${s.drifting}, ${s.boostPct.toFixed(1)}%`);
-  await shot(page, 'pc-2-high-drift');
-  await page.keyboard.up('Space');
-  await page.keyboard.up('ArrowLeft');
-
-  await page.evaluate(() => {
-    window.__game.car.boostPct = 100;
-    window.__game.car.x = 1.75;
-  });
-  await setSpeed(page, 288);
-  await page.keyboard.down('ShiftLeft');
-  await frames(page, 12);
-  s = await state(page);
-  check('PC: Shift → 부스터 발동, 290km/h 초과', s.boosting && s.kmh > 290, `${s.kmh.toFixed(0)}km/h`);
-  await shot(page, 'pc-3-high-boost');
-  await page.keyboard.up('ShiftLeft');
-
-  await page.keyboard.press('KeyQ');
-  await frames(page, 4);
-  s = await state(page);
-  check('PC: Q 키로 화질 전환(낮음)', s.quality === 'low', s.quality);
-  await setSpeed(page, 265);
-  await frames(page, 20);
-  await shot(page, 'pc-4-low-cruise');
-  await page.click('#btn-quality');
-  await frames(page, 4);
-  check('PC: 화질 버튼으로 다시 높음', (await state(page)).quality === 'high');
-
-  // 300m 되감기를 여러 번 지나도 문제없는지
-  const d0 = (await state(page)).distance;
-  await setSpeed(page, 290);
-  await frames(page, 80);
-  s = await state(page);
-  check('PC: 300m 구간을 여러 번 넘겨도 계속 주행', s.distance - d0 > 320, `${(s.distance - d0).toFixed(0)}m 진행`);
-
-  await page.keyboard.press('KeyR');
-  await frames(page, 2);
-  s = await state(page);
-  check('PC: R 키로 다시 시작', s.distance < 30 && s.kmh < 60, `${s.kmh.toFixed(0)}km/h`);
-  await context.close();
-}
-
-// ───────── 폰 가로 (터치, 낮음 화질이 기본)
-{
-  const { context, page } = await open('phone', {
-    viewport: { width: 844, height: 390 },
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true,
-    userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
-  });
-  let s = await state(page);
-  check('폰 기본 화질은 낮음', s.quality === 'low', s.quality);
-  await shot(page, 'phone-0-start');
-  await page.tap('#btn-start');
-  await frames(page, 6);
-  check('폰: 조작 버튼 표시', await page.isVisible('[data-action="brake"]'));
-
-  await setSpeed(page, 265);
-  await frames(page, 25);
-  await shot(page, 'phone-1-low-cruise');
-
-  const x0 = (await state(page)).x;
-  await page.dispatchEvent('[data-action="left"]', 'pointerdown', { pointerId: 1, pointerType: 'touch' });
-  await frames(page, 6);
-  s = await state(page);
-  check('폰: ◀ 버튼으로 왼쪽 이동', s.x < x0 - 0.3, `x ${x0.toFixed(2)} → ${s.x.toFixed(2)}`);
-  await page.dispatchEvent('[data-action="brake"]', 'pointerdown', { pointerId: 2, pointerType: 'touch' });
-  await frames(page, 8);
-  s = await state(page);
-  check('폰: ◀ + 브레이크 동시 터치 → 드리프트', s.drifting);
-  await shot(page, 'phone-2-low-drift');
-  await page.dispatchEvent('[data-action="brake"]', 'pointerup', { pointerId: 2, pointerType: 'touch' });
-  await page.dispatchEvent('[data-action="left"]', 'pointerup', { pointerId: 1, pointerType: 'touch' });
-
-  await page.evaluate(() => {
-    window.__game.car.boostPct = 100;
-    window.__game.car.x = -1.75;
-  });
-  await setSpeed(page, 288);
-  await page.dispatchEvent('[data-action="boost"]', 'pointerdown', { pointerId: 3, pointerType: 'touch' });
-  await frames(page, 12);
-  s = await state(page);
-  check('폰: 부스터 버튼 발동', s.boosting && s.kmh > 290, `${s.kmh.toFixed(0)}km/h`);
-  await shot(page, 'phone-3-low-boost');
-  await page.dispatchEvent('[data-action="boost"]', 'pointerup', { pointerId: 3, pointerType: 'touch' });
-
-  await page.tap('#btn-quality');
-  await frames(page, 4);
-  s = await state(page);
-  check('폰: 화질 버튼으로 높음 전환', s.quality === 'high', s.quality);
-  await setSpeed(page, 265);
-  await frames(page, 20);
-  await shot(page, 'phone-4-high-cruise');
-  await context.close();
-}
-
-// ───────── 폰 세로: 가로로 돌리라는 안내
-{
-  const { context, page } = await open('portrait', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-  check('폰 세로: 가로 전환 안내 표시', await page.isVisible('#rotate'));
-  await context.close();
-}
-
+const started = Date.now();
+const names = Object.keys(scenarios).filter((n) => !ONLY || ONLY.split(',').includes(n));
+await Promise.all(
+  names.map((n) =>
+    scenarios[n]().catch((e) => {
+      report.errors.push(`[${n}] 장면 실행 실패: ${e.message.split('\n')[0]}`);
+    }),
+  ),
+);
 await browser.close();
 server.close();
 
 const failed = report.checks.filter((c) => !c.ok);
-console.log(`\n콘솔·네트워크 오류 ${report.errors.length}건, 확인 항목 ${report.checks.length}개 중 실패 ${failed.length}개`);
-report.errors.forEach((e) => console.log('  ' + e));
-process.exit(report.errors.length || failed.length ? 1 : 0);
+console.log(`\n확인 ${report.checks.length}건 중 통과 ${report.checks.length - failed.length}건 · 콘솔/네트워크 오류 ${report.errors.length}건 · ${((Date.now() - started) / 1000).toFixed(0)}초`);
+for (const e of report.errors) console.log('  오류: ' + e);
+process.exit(failed.length || report.errors.length ? 1 : 0);

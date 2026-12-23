@@ -1,9 +1,10 @@
-// FAULTLINE RUN — M1 시험판 시작점: 부팅, 게임 루프, 화질 전환
+// FAULTLINE RUN — M2 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
 import * as THREE from 'three';
-import { createCar } from './carPhysics.js';
+import { createGame, createBot } from './game.js';
 import { createCarModel } from './carModel.js';
 import { createWorld } from './world.js';
 import { createRoad } from './road.js';
+import { createCourseView } from './courseView.js';
 import { createSpray } from './spray.js';
 import { createPost } from './post.js';
 import { createChaseCamera } from './chaseCamera.js';
@@ -13,6 +14,7 @@ import { makeNoiseTexture, makeRandomTexture } from './shared.js';
 
 const STEP = 1 / 120; // 물리 계산 간격 (화면 주사율과 무관하게 같은 조작감)
 const STORE_KEY = 'faultline.quality';
+const BEST_KEY = 'faultline.best';
 const statusEl = document.getElementById('start-status');
 const startBtn = document.getElementById('btn-start');
 
@@ -21,20 +23,38 @@ async function loadJson(name) {
   if (!res.ok) throw new Error(`data/${name}.json 을 불러오지 못했습니다 (${res.status})`);
   return res.json();
 }
+const store = {
+  get(key) {
+    try {
+      return localStorage.getItem(key);
+    } catch (_) {
+      return null; // 저장소를 못 쓰는 환경이면 기본값 사용
+    }
+  },
+  set(key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (_) {
+      /* 저장 실패는 무시 */
+    }
+  },
+};
+const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [carCfg, track, quality] = await Promise.all(['car', 'track', 'quality'].map(loadJson));
+  const [carCfg, track, quality, courseCfg] = await Promise.all(['car', 'track', 'quality', 'course'].map(loadJson));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const params = new URLSearchParams(location.search);
-  let stored = null;
-  try {
-    stored = localStorage.getItem(STORE_KEY);
-  } catch (_) {
-    /* 저장소를 못 쓰는 환경이면 기본값 사용 */
-  }
-  let qualityName = params.get('q') || stored || (isMobile ? quality.default.mobile : quality.default.desktop);
+  let qualityName = params.get('q') || store.get(STORE_KEY) || (isMobile ? quality.default.mobile : quality.default.desktop);
   if (!quality.levels[qualityName]) qualityName = quality.default.desktop;
+
+  // ── 규칙 (화면과 무관)
+  const game = createGame({ carCfg, track, courseCfg });
+  const car = game.car;
+  const course = game.course;
+  const bot = createBot(game, track);
+  let botOn = params.has('bot');
 
   // ── 렌더러
   const canvas = document.getElementById('game');
@@ -43,24 +63,30 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 2600);
 
-  const sunDir = new THREE.Vector3().fromArray(track.sunDirection).normalize();
-  const shared = { uSunDir: { value: sunDir }, uFogDensity: { value: track.fogDensity } };
+  const sunBase = new THREE.Vector3().fromArray(track.sunDirection).normalize();
+  const shared = {
+    uSunDir: { value: sunBase.clone() },
+    uFogDensity: { value: track.fogDensity },
+    uSunColor: { value: new THREE.Color(2.6, 1.55, 0.7) },
+    uBend: { value: new THREE.Vector4(0, 0, 0, 0) }, // (휨 세기, 차 z, 되감기 기준 거리, -)
+  };
   scene.fog = new THREE.FogExp2(new THREE.Color(1.3, 0.78, 0.36), track.fogDensity);
+  const ranges = { gap: [course.jump.lip, course.jump.gapEnd], cityEnd: courseCfg.sections[4].startM, tunnelStart: courseCfg.sections[5].startM };
 
   const noiseTex = makeNoiseTexture(renderer);
   const randTex = makeRandomTexture();
   const post = createPost(renderer, scene, camera);
-  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex });
-  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat });
+  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges });
+  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges });
   scene.add(road.mesh);
+  const view = createCourseView({ scene, shared, track, game });
 
-  const car = createCar(carCfg, track);
   const model = createCarModel(carCfg);
   scene.add(model.root);
   const maxSpray = Math.max(...Object.values(quality.levels).map((l) => l.sprayMax));
-  const spray = createSpray(scene, maxSpray);
+  const spray = createSpray(scene, maxSpray, shared);
   const chase = createChaseCamera(camera);
-  const hud = createHud();
+  const hud = createHud({ course });
 
   // ── 화질 적용 (실행 중에도 바꿀 수 있다)
   let q = quality.levels[qualityName];
@@ -81,11 +107,7 @@ async function boot() {
   function applyQuality(name) {
     qualityName = name;
     q = quality.levels[name];
-    try {
-      localStorage.setItem(STORE_KEY, name);
-    } catch (_) {
-      /* 저장 실패는 무시 */
-    }
+    store.set(STORE_KEY, name);
     const pr = Math.min(window.devicePixelRatio || 1, q.pixelRatioMax);
     post.build(q, innerWidth, innerHeight, pr);
     road.setRealtime(q.reflection === 'realtime');
@@ -102,18 +124,109 @@ async function boot() {
   addEventListener('resize', layout);
   addEventListener('orientationchange', () => setTimeout(layout, 250));
 
+  // ── 최고 기록 (이어 하기로 도착한 판은 남기지 않는다)
+  let best = null;
+  try {
+    best = JSON.parse(store.get(BEST_KEY) || 'null');
+  } catch (_) {
+    best = null;
+  }
+  const bestEl = document.getElementById('best-record');
+  function showBest() {
+    bestEl.hidden = !best;
+    if (best) bestEl.textContent = `최고 기록 ${fmtTime(best.time)} · ${'★'.repeat(best.stars)}`;
+  }
+  showBest();
+
   // ── 진행 상태
-  let running = false;
-  let base = 0; // 지금 구간의 시작 거리 (300m마다 늘어남)
-  function restart() {
-    car.reset();
-    base = 0;
+  const L = track.loopLengthM;
+  let started = false;
+  let base = 0; // 되감기 기준 거리 (300m마다 늘어남)
+  let heading = 0; // 커브를 돌며 쌓인 방향 (해의 위치에 쓴다)
+  let endTimer = 0; // 끝난 뒤 결과 화면까지 남은 시간
+  let wallAdvance = 0;
+  let topKmh = 0;
+  let timeScale = 1;
+
+  function resetView() {
+    base = Math.floor(car.distance / L) * L;
+    heading = 0;
+    for (let d = 0; d < car.distance; d += 5) heading += course.curvatureAt(d) * 5;
+    endTimer = 0;
+    wallAdvance = 0;
     spray.clear();
     chase.snap(car);
+    hud.hideResult();
   }
+  function restart() {
+    if (!started) return;
+    game.start();
+    topKmh = 0;
+    resetView();
+  }
+  function continueRun() {
+    if (!game.canContinue) return;
+    game.continueFromCheckpoint();
+    resetView();
+  }
+
+  const failText = {
+    caught: ['붕괴에 따라잡혔습니다', '충돌로 속도를 잃으면 붕괴가 금세 따라옵니다. 드리프트로 부스터를 모아 거리를 벌리세요.'],
+    wrecked: ['차가 부서졌습니다', '큰 장애물은 정면으로 받지 말고 차선을 바꿔 피하세요.'],
+    fall: ['끊긴 도로를 넘지 못했습니다', `점프대에는 ${courseCfg.jump.safeSpeedKmh}km/h 이상으로 들어가야 합니다. 그 전에 부스터를 아껴 두세요.`],
+  };
+  function showResult() {
+    const stats = [
+      ['시간', fmtTime(game.time)],
+      ['최고 속도', `${Math.round(topKmh)} km/h`],
+      ['점프 거리', game.stats.jumpDistance ? `${Math.round(game.stats.jumpDistance)} m` : '-'],
+      ['남은 내구도', `${game.durability}`],
+    ];
+    if (game.phase === 'finished') {
+      let record = '';
+      if (game.continued) record = '이어 하기로 도착해 기록은 남지 않습니다.';
+      else if (!best || game.time < best.time) {
+        best = { time: game.time, stars: game.stars };
+        store.set(BEST_KEY, JSON.stringify(best));
+        record = '새 최고 기록!';
+        showBest();
+      } else record = `최고 기록 ${fmtTime(best.time)}`;
+      const st = courseCfg.stars;
+      hud.showResult({
+        success: true,
+        kicker: '터널 진입',
+        title: '탈출 성공',
+        lead: record,
+        stars: game.stars,
+        stats,
+        hint: `★★ ${st.twoStarSec}초 이내 · ★★★ ${st.twoStarSec}초 이내 + 내구도 ${st.threeStarDurability} 이상`,
+      });
+    } else {
+      const [title, lead] = failText[game.failReason];
+      stats[3] = ['진행', `${Math.round((Math.min(car.distance, course.length) / course.length) * 100)} %`];
+      hud.showResult({
+        success: false,
+        kicker: `${courseCfg.sections[game.sectionIndex].name} · ${Math.round(car.distance)}m`,
+        title,
+        lead,
+        stars: 0,
+        stats,
+        canContinue: game.canContinue,
+        hint: game.canContinue ? '이어 하기: 끊긴 도로 직전부터 다시 달립니다 (기록은 남지 않음).' : '',
+      });
+    }
+  }
+
   const input = createInput({ onRestart: restart, onQuality: toggleQuality });
   document.getElementById('btn-quality').addEventListener('click', toggleQuality);
   document.getElementById('btn-restart').addEventListener('click', restart);
+  document.getElementById('btn-retry').addEventListener('click', restart);
+  document.getElementById('btn-continue').addEventListener('click', continueRun);
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'Enter' || !hud.resultVisible) return;
+    if (game.canContinue) continueRun();
+    else restart();
+  });
   const fullBtn = document.getElementById('btn-full');
   if (document.fullscreenEnabled && isMobile) {
     fullBtn.hidden = false;
@@ -132,9 +245,33 @@ async function boot() {
   startBtn.addEventListener('click', () => {
     document.getElementById('start').hidden = true;
     hud.show(isMobile || params.has('touch'));
+    started = true;
     restart();
-    running = true;
   });
+
+  function handleEvents() {
+    for (const e of game.drainEvents()) {
+      if (e.type === 'section') {
+        const s = courseCfg.sections[e.index];
+        hud.setSection(s.name);
+        if (started) hud.toast(s.name, '', 1.8);
+      } else if (e.type === 'hit') {
+        hud.flash();
+        hud.toast(`충돌! 내구도 -${e.damage}`, 'bad');
+      } else if (e.type === 'nearMiss') hud.toast(`아슬아슬! 부스터 +${carCfg.boost.nearMissChargePct}%`, 'good');
+      else if (e.type === 'blastWarn') hud.toast('폭발 예고! 붉은 차선을 비우세요', 'bad', 1.1);
+      else if (e.type === 'takeoff') hud.toast('점프!', '', 1.0);
+      else if (e.type === 'land') hud.toast(`착지 · ${Math.round(e.distance)}m`, 'good');
+      else if (e.type === 'finish' || e.type === 'fail') endTimer = e.type === 'finish' ? 1.3 : 1.1;
+    }
+  }
+  function stepGame(dt) {
+    const cmd = botOn ? bot() : input.read();
+    const before = car.distance;
+    game.update(dt, cmd);
+    heading += course.curvatureAt(before) * (car.distance - before);
+    if (car.speedKmh > topKmh && game.phase === 'running') topKmh = car.speedKmh;
+  }
 
   // ── 게임 루프
   const wheels = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, amount: 1, push: 0 }));
@@ -149,67 +286,88 @@ async function boot() {
 
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    const rawDt = Math.max(0, (now - last) / 1000);
+    const dt = Math.min(0.1, rawDt);
     last = now;
     time += dt;
 
-    if (running) {
-      const cmd = input.read();
-      acc += dt;
+    if (started) {
+      acc += dt * timeScale;
+      const maxSteps = Math.ceil(14 * timeScale);
       let steps = 0;
-      while (acc >= STEP && steps < 14) {
-        car.update(STEP, cmd);
+      while (acc >= STEP && steps < maxSteps) {
+        stepGame(STEP);
         acc -= STEP;
         steps++;
       }
-      if (steps === 14) acc = 0;
+      if (steps === maxSteps) acc = 0;
+      handleEvents();
+      if (endTimer > 0) {
+        endTimer -= Math.min(rawDt, 1); // 실제 시간 기준 (느린 기기에서도 결과가 늦게 뜨지 않게)
+        if (game.failReason === 'caught') wallAdvance += 70 * dt;
+        if (endTimer <= 0) showResult();
+      }
     }
 
     // 300m를 지나면 좌표를 되감는다 (풍경이 같으므로 이음매가 보이지 않는다)
     let local = car.distance - base;
-    while (local >= track.loopLengthM) {
-      base += track.loopLengthM;
-      local -= track.loopLengthM;
-      spray.shiftZ(track.loopLengthM);
+    while (local >= L) {
+      base += L;
+      local -= L;
+      spray.shiftZ(L);
     }
     const carZ = -local;
 
+    // 커브: 앞쪽 도로를 옆으로 휘고, 해를 반대로 돌린다
+    const d = car.distance;
+    const kVis = (course.curvatureAt(d + 40) + course.curvatureAt(d + 140)) / 2;
+    shared.uBend.value.set(kVis / 2, carZ, base, 0);
+    const ch = Math.cos(heading);
+    const sh = Math.sin(heading);
+    shared.uSunDir.value.set(sunBase.x * ch + sunBase.z * sh, sunBase.y, -sunBase.x * sh + sunBase.z * ch);
+
+    const danger = game.phase === 'running' ? game.danger : 0;
     model.root.position.z = carZ;
     model.update(dt, car, time);
-    chase.update(dt, car, carZ, time);
+    const onRoad = course.groundAt(d) !== null;
+    if (!onRoad) model.shadow.visible = false;
+    chase.update(dt, car, carZ, time, danger);
     world.follow(carZ);
     road.follow(car.x, carZ, car.braking ? 1 : 0);
+    view.update(base, time, track.viewDistanceM, wallAdvance);
 
-    // 물보라: 뒷바퀴가 주로, 드리프트 때는 미끄러지는 반대쪽으로 더 튄다
+    // 물보라: 뒷바퀴가 주로, 드리프트 때는 미끄러지는 반대쪽으로 더 튄다 (공중에서는 없음)
     const th = -car.yaw;
     const cos = Math.cos(th);
     const sin = Math.sin(th);
+    const wet = car.airborne || car.y < -0.01 ? 0 : 1;
     for (let i = 0; i < 4; i++) {
       const [ox, oz] = offsets[i];
       wheels[i].x = car.x + ox * cos + oz * sin;
       wheels[i].z = carZ - ox * sin + oz * cos;
-      wheels[i].amount = (i < 2 ? 1 : 0.3) * (car.drifting ? 1.6 : 1);
+      wheels[i].amount = wet * (i < 2 ? 1 : 0.3) * (car.drifting ? 1.6 : 1);
       wheels[i].push = car.drifting ? -Math.sign(car.slip) * 3.5 : 0;
     }
     spray.update(dt, wheels, car.speed, car.lateralVel);
 
     road.renderReflection(renderer, scene, camera, hiddenInReflection);
-    carPos.set(car.x, 0.6, carZ);
+    carPos.set(car.x, 0.6 + Math.max(car.y, -6), carZ);
     aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
-    post.render({ speedRatio: car.speed / car.vTop, boost: chase.boostLevel, time, carPos, aheadPos });
+    post.render({ speedRatio: car.speed / car.vTop, boost: chase.boostLevel, danger, time, carPos, aheadPos });
 
-    hud.update(dt, car, carCfg.boost.minActivatePct);
+    hud.update(dt, car, carCfg.boost.minActivatePct, game, rawDt);
     frameCount++;
   }
 
-  restart();
+  chase.snap(car);
   requestAnimationFrame(frame);
 
-  statusEl.textContent = '차는 스스로 달립니다. 좌우로 피하고, 드리프트로 부스터를 모으세요.';
+  statusEl.textContent = '무너지는 도시를 따돌리고 4.2km 앞 터널로 탈출하세요. 차는 스스로 달립니다.';
   startBtn.disabled = false;
 
   // 점검·캡처용 (게임 진행에는 쓰지 않는다)
   window.__game = {
+    game,
     car,
     renderer,
     applyQuality,
@@ -221,6 +379,41 @@ async function boot() {
     },
     get frames() {
       return frameCount;
+    },
+    get resultVisible() {
+      return hud.resultVisible;
+    },
+    setBot(on) {
+      botOn = on;
+    },
+    setTimeScale(x) {
+      timeScale = x;
+    },
+    // 코스의 원하는 지점으로 옮긴다 (붕괴선은 150m 뒤)
+    warp(distance, kmh = 250) {
+      car.distance = distance;
+      car.speed = kmh / 3.6;
+      car.x = 0;
+      car.lateralVel = 0;
+      game.collapseD = distance - 150;
+      for (const o of course.obstacles) if (o.d0 < distance + 20) o.gone = true;
+      game.sectionIndex = -1;
+      base = Math.floor(distance / L) * L;
+      heading = 0;
+      for (let s = 0; s < distance; s += 5) heading += course.curvatureAt(s) * 5;
+      spray.clear();
+      chase.snap(car);
+    },
+    // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)
+    settleCamera() {
+      const carZ = -(car.distance - base);
+      for (let i = 0; i < 30; i++) chase.update(0.05, car, carZ, time, 0);
+    },
+    scene,
+    // 화면을 그리지 않고 규칙만 빠르게 돌린다 (끝나면 멈춘다)
+    fastForward(seconds) {
+      for (let i = 0; i < seconds / STEP && game.phase === 'running'; i++) stepGame(STEP);
+      handleEvents();
     },
   };
 }

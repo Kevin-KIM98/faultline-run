@@ -1,0 +1,373 @@
+// 코스를 화면에 그린다: 장애물, 폭발 예고, 점프대와 끊긴 도로, 해안(바다·절벽), 터널, 도착선, 붕괴 벽.
+// 전부 코드로 만든 자리표시 모양이다 (M3에서 연출, M4에서 모델 교체).
+import * as THREE from 'three';
+import { propMaterial, emitMaterial } from './materials.js';
+import { mulberry32 } from './rng.js';
+
+const FAR = 1e9;
+
+// 옆모습(x, y 점들)을 길이 방향(z)으로 길게 뽑는다. 잘게 나눠야 커브에서 부드럽게 휜다.
+function extrudeProfile(points, length, segments, flip = false) {
+  const pos = [];
+  const nor = [];
+  const idx = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const [x0, y0] = points[i];
+    const [x1, y1] = points[i + 1];
+    let nx = y1 - y0;
+    let ny = -(x1 - x0);
+    const len = Math.hypot(nx, ny) || 1;
+    nx = (nx / len) * (flip ? -1 : 1);
+    ny = (ny / len) * (flip ? -1 : 1);
+    const start = pos.length / 3;
+    for (let s = 0; s <= segments; s++) {
+      const z = -length / 2 + (length * s) / segments;
+      pos.push(x0, y0, z, x1, y1, z);
+      nor.push(nx, ny, 0, nx, ny, 0);
+    }
+    for (let s = 0; s < segments; s++) {
+      const a = start + s * 2;
+      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  return geo;
+}
+
+function flat(geo) {
+  geo.rotateX(-Math.PI / 2);
+  return geo;
+}
+
+export function createCourseView({ scene, shared, track, game }) {
+  const cfg = game.course.cfg;
+  const jump = game.course.jump;
+  const L = track.loopLengthM;
+  const roadHalf = (track.lanes * track.laneWidthM) / 2;
+  const edge = roadHalf + track.sidewalkWidthM;
+  const gap = [jump.lip, jump.gapEnd];
+  const cityEnd = cfg.sections[4].startM;
+  const tunnelStart = cfg.sections[5].startM;
+  const rnd = mulberry32(cfg.seed + 7);
+  const orange = new THREE.Color(3.2, 1.1, 0.18);
+
+  // ── 차를 따라다니는 긴 것들 (정해진 거리 범위에서만 보인다)
+  const followers = new THREE.Group();
+  scene.add(followers);
+  const ranged = []; // 정해진 거리 범위에서만 보이는 것: 범위가 화면 밖이면 아예 그리지 않는다
+  const addFollower = (geo, mat, x = 0, y = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, 0);
+    m.frustumCulled = false;
+    followers.add(m);
+    ranged.push({ object: m, range: mat.uniforms.uShow.value });
+    return m;
+  };
+  const coast = [cityEnd, tunnelStart + 12];
+  // 바다 (오른쪽) · 난간 · 절벽 (왼쪽)
+  addFollower(flat(new THREE.PlaneGeometry(1600, 1500, 1, 150)), propMaterial(shared, 0x0b1a26, 0.85, { show: coast }), edge + 800, -5);
+  addFollower(new THREE.BoxGeometry(0.16, 0.5, 1500, 1, 1, 150), propMaterial(shared, 0x8f8a82, 0.3, { show: coast }), edge - 0.25, 0.85);
+  addFollower(new THREE.BoxGeometry(0.3, 0.6, 1500, 1, 1, 150), propMaterial(shared, 0x3a3836, 0.1, { show: coast }), edge - 0.25, 0.3);
+  const cliff = [
+    [-edge, 0],
+    [-edge - 5, 13],
+    [-edge - 20, 36],
+    [-edge - 55, 66],
+    [-1500, 96],
+  ];
+  addFollower(extrudeProfile(cliff, 1500, 150), propMaterial(shared, 0x4a3a30, 0.0, { show: coast, side: THREE.DoubleSide }));
+  // 끊긴 도로 아래: 깊은 바닥
+  addFollower(flat(new THREE.PlaneGeometry(3000, 1500, 1, 150)), propMaterial(shared, 0x040405, 0.0, { show: [gap[0] - 4, gap[1] + 4] }), 0, -34);
+  // 터널: 벽·천장
+  const W = edge;
+  const tunnel = [
+    [W, 0],
+    [W, 5.2],
+    [W - 2.6, 7.6],
+    [-(W - 2.6), 7.6],
+    [-W, 5.2],
+    [-W, 0],
+  ];
+  addFollower(extrudeProfile(tunnel, 1500, 150, true), propMaterial(shared, 0x5a4c40, 0.0, { show: [tunnelStart, FAR], side: THREE.DoubleSide }));
+
+  // ── 터널 조명·기둥: 20m마다 (300m 되감기에 맞춰 반복)
+  const repeats = [];
+  for (let c = -3; c <= 1; c++) for (let i = 0; i < L / 20; i++) repeats.push(c * L - i * 20 - 10);
+  const dummy = new THREE.Object3D();
+  const instanced = (geo, mat, place, list = repeats) => {
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length * 2);
+    let n = 0;
+    for (const z of list) {
+      for (const s of [-1, 1]) {
+        place(dummy, s, z);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(n++, dummy.matrix);
+      }
+    }
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    ranged.push({ object: mesh, range: mat.uniforms.uShow.value });
+    return mesh;
+  };
+  const inTunnel = { show: [tunnelStart + 6, FAR] };
+  instanced(new THREE.BoxGeometry(1.4, 0.1, 7), emitMaterial(shared, new THREE.Color(4.6, 2.7, 1.1), inTunnel), (d, s, z) => d.position.set(s * 6.2, 7.52, z));
+  instanced(new THREE.BoxGeometry(0.5, 5.2, 0.9), propMaterial(shared, 0x2a2420, 0.0, inTunnel), (d, s, z) => d.position.set(s * (W - 0.25), 2.6, z + 10));
+
+  // 해안도로 야자수: 30m마다 길 양쪽 (가로등 사이)
+  const palmZ = [];
+  for (let c = -3; c <= 1; c++) for (let i = 0; i < L / 30; i++) palmZ.push(c * L - i * 30);
+  const onCoast = { show: [cityEnd + 20, tunnelStart - 20] };
+  const trunkGeo = new THREE.CylinderGeometry(0.16, 0.26, 7.5, 6);
+  trunkGeo.translate(0, 3.75, 0);
+  instanced(trunkGeo, propMaterial(shared, 0x4a3a2c, 0.0, onCoast), (d, s, z) => {
+    d.position.set(s * (edge - 1.6), 0, z);
+    d.rotation.set(0, 0, -s * 0.07);
+    d.scale.set(1, 1, 1);
+  }, palmZ);
+  const leafGeo = new THREE.ConeGeometry(2.6, 1.5, 7);
+  instanced(leafGeo, propMaterial(shared, 0x24452c, 0.1, { ...onCoast, side: THREE.DoubleSide }), (d, s, z) => {
+    d.position.set(s * (edge - 1.6) + s * 0.5, 7.9, z);
+    d.rotation.set(0, z * 0.7, 0);
+    d.scale.set(1, 1, 1);
+  }, palmZ);
+  dummy.rotation.set(0, 0, 0);
+
+  // ── 코스의 정해진 자리에 서 있는 것들 (매 프레임 되감기 기준으로 z를 옮긴다)
+  const fixed = [];
+  const addFixed = (object, d, x = 0, y = 0) => {
+    object.position.set(x, y, 0);
+    object.traverse((o) => (o.frustumCulled = false));
+    scene.add(object);
+    fixed.push({ object, d });
+    return object;
+  };
+  const rock = propMaterial(shared, 0x3c3029, 0.0);
+  // 터널 입구가 뚫린 산
+  for (const s of [-1, 1]) addFixed(new THREE.Mesh(new THREE.BoxGeometry(1500, 150, 8), rock), tunnelStart + 4, s * (W + 750), 75);
+  addFixed(new THREE.Mesh(new THREE.BoxGeometry(W * 2, 150, 8), rock), tunnelStart + 4, 0, 7.6 + 75);
+  const rim = emitMaterial(shared, new THREE.Color(3.4, 2.0, 0.8));
+  for (const s of [-1, 1]) addFixed(new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.6, 0.5), rim), tunnelStart - 0.3, s * (W + 0.25), 3.8);
+  addFixed(new THREE.Mesh(new THREE.BoxGeometry(W * 2 + 1, 0.5, 0.5), rim), tunnelStart - 0.3, 0, 7.85);
+  // 도착선
+  const goal = emitMaterial(shared, new THREE.Color(1.0, 3.6, 4.2));
+  for (const s of [-1, 1]) addFixed(new THREE.Mesh(new THREE.BoxGeometry(0.6, 7.2, 0.6), goal), cfg.lengthM, s * (roadHalf + 1.2), 3.6);
+  addFixed(new THREE.Mesh(new THREE.BoxGeometry(roadHalf * 2 + 3, 0.6, 0.6), goal), cfg.lengthM, 0, 6.9);
+  addFixed(new THREE.Mesh(flat(new THREE.PlaneGeometry(roadHalf * 2, 2.4)), emitMaterial(shared, new THREE.Color(0.9, 3.0, 3.6), { additive: true, opacity: 0.55, offset: true })), cfg.lengthM, 0, 0.03);
+
+  // 점프대: 경사면 + 줄무늬 + 끝선, 건너편 절단면, 길가 화살표 표지
+  const rampLen = cfg.jump.rampLengthM;
+  const rampGeo = new THREE.PlaneGeometry(roadHalf * 2, Math.hypot(rampLen, jump.lipHeight));
+  const ramp = new THREE.Group();
+  const slope = new THREE.Mesh(rampGeo, propMaterial(shared, 0x33333a, 0.35, { side: THREE.DoubleSide }));
+  slope.rotation.x = -Math.PI / 2 + Math.atan2(jump.lipHeight, rampLen);
+  slope.position.set(0, jump.lipHeight / 2 + 0.02, -rampLen / 2);
+  ramp.add(slope);
+  for (let i = 0; i < 3; i++) {
+    const t = (i + 0.5) / 3;
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(roadHalf * 2 - 1, 0.05, 0.7), emitMaterial(shared, orange));
+    stripe.position.set(0, jump.lipHeight * t + 0.06, -rampLen * t);
+    ramp.add(stripe);
+  }
+  for (const s of [-1, 1]) {
+    const side = new THREE.Mesh(new THREE.BoxGeometry(0.3, jump.lipHeight + 1.6, 0.3), emitMaterial(shared, orange));
+    side.position.set(s * (roadHalf + 0.4), (jump.lipHeight + 1.6) / 2, -rampLen);
+    ramp.add(side);
+  }
+  addFixed(ramp, jump.rampStart);
+  addFixed(new THREE.Mesh(new THREE.PlaneGeometry(3000, 34), propMaterial(shared, 0x2a221d, 0.0, { side: THREE.DoubleSide })), jump.gapEnd, 0, -17);
+  addFixed(new THREE.Mesh(new THREE.BoxGeometry(roadHalf * 2 + 10, 1.2, 0.4), propMaterial(shared, 0x6a655e, 0.1)), jump.gapEnd - 0.2, 0, -0.6);
+  addFixed(new THREE.Mesh(flat(new THREE.PlaneGeometry(roadHalf * 2, 1.2)), emitMaterial(shared, orange, { offset: true })), jump.gapEnd + 1, 0, 0.03);
+  const arrowGeo = new THREE.BoxGeometry(1.5, 1.5, 0.2);
+  const arrowMat = emitMaterial(shared, orange);
+  for (let d = jump.lip - cfg.jump.noticeFromM; d < jump.lip - 20; d += 50) {
+    for (const s of [-1, 1]) {
+      const sign = new THREE.Mesh(arrowGeo, arrowMat);
+      sign.rotation.z = Math.PI / 4;
+      addFixed(sign, d, s * (roadHalf + 1.6), 3.2);
+    }
+  }
+
+  // ── 붕괴 벽: 차 뒤를 쫓아오는 먼지 덩어리 (따라잡히면 화면을 덮는다)
+  const wall = new THREE.Group();
+  const dust = new THREE.Mesh(new THREE.BoxGeometry(3000, 170, 60), emitMaterial(shared, new THREE.Color(0.11, 0.075, 0.05)));
+  dust.position.set(0, 85, 30);
+  wall.add(dust);
+  const fissure = new THREE.Mesh(new THREE.BoxGeometry(edge * 2 + 20, 1.4, 0.6), emitMaterial(shared, new THREE.Color(5.0, 1.6, 0.3)));
+  fissure.position.set(0, 0.7, -0.4);
+  wall.add(fissure);
+  wall.traverse((o) => (o.frustumCulled = false));
+  scene.add(wall);
+
+  // ── 장애물
+  const concrete = [propMaterial(shared, 0x9a9085, 0.05), propMaterial(shared, 0x857c72, 0.05), propMaterial(shared, 0xa59a8c, 0.05)];
+  const carPaint = [0x6a7078, 0x7a2a26, 0x2a3c5c, 0xb0aa9e, 0x3a3a3e].map((c) => propMaterial(shared, c, 0.55));
+  const glassMat = propMaterial(shared, 0x0c0e12, 0.9);
+  const tailMat = emitMaterial(shared, new THREE.Color(3.0, 0.22, 0.1));
+  const darkDecal = propMaterial(shared, 0x020203, 0.0, { offset: true });
+  const pillarMat = emitMaterial(shared, new THREE.Color(7.0, 0.3, 0.2));
+  const emberMat = emitMaterial(shared, new THREE.Color(2.6, 0.75, 0.12), { offset: true });
+  const geo = {
+    body: new THREE.BoxGeometry(1.9, 0.62, 4.4),
+    cabin: new THREE.BoxGeometry(1.62, 0.5, 2.1),
+    tail: new THREE.BoxGeometry(1.7, 0.12, 0.06),
+    small: new THREE.DodecahedronGeometry(0.85, 0),
+    big: new THREE.BoxGeometry(3, 2.2, 3),
+    bigTop: new THREE.BoxGeometry(1.6, 1.1, 1.8),
+    unit: flat(new THREE.PlaneGeometry(1, 1)),
+    line: new THREE.BoxGeometry(0.2, 0.04, 1.5),
+    ring: flat(new THREE.RingGeometry(1.2, 1.9, 24)),
+    ball: new THREE.SphereGeometry(1, 14, 10),
+    pillar: new THREE.BoxGeometry(0.4, 9, 0.4),
+  };
+  const mesh = (g, m, x = 0, y = 0, z = 0) => {
+    const o = new THREE.Mesh(g, m);
+    o.position.set(x, y, z);
+    return o;
+  };
+  const builders = {
+    traffic(o) {
+      const g = new THREE.Group();
+      g.add(mesh(geo.body, carPaint[o.id % carPaint.length], 0, 0.56, 0), mesh(geo.cabin, glassMat, 0, 1.1, 0.25), mesh(geo.tail, tailMat, 0, 0.66, 2.21));
+      return { root: g };
+    },
+    debris_small() {
+      const g = new THREE.Group();
+      const m = mesh(geo.small, concrete[Math.floor(rnd() * 3)], 0, 0.42, 0);
+      m.scale.set(1, 0.6, 1);
+      m.rotation.set(rnd() * 3, rnd() * 3, 0);
+      g.add(m);
+      return { root: g };
+    },
+    debris_big() {
+      const g = new THREE.Group();
+      const m = mesh(geo.big, concrete[Math.floor(rnd() * 3)], 0, 1.1, 0);
+      m.rotation.y = (rnd() - 0.5) * 0.25;
+      const top = mesh(geo.bigTop, concrete[Math.floor(rnd() * 3)], (rnd() - 0.5) * 0.8, 2.6, (rnd() - 0.5) * 0.8);
+      top.rotation.set(0.3, rnd(), 0.25);
+      g.add(m, top);
+      return { root: g };
+    },
+    falling(o) {
+      const v = builders.debris_big(o);
+      // 떨어질 자리를 바닥에 미리 보여 준다
+      const mat = emitMaterial(shared, new THREE.Color(3.2, 0.3, 0.1), { additive: true, opacity: 1, offset: true });
+      v.mark = mesh(geo.ring, mat, 0, 0.04, 0);
+      v.markMat = mat;
+      return v;
+    },
+    crack(o) {
+      const g = new THREE.Group();
+      const base = mesh(geo.unit, darkDecal, 0, 0.02, 0);
+      base.scale.set(o.halfW * 2, 1, o.halfL * 2);
+      g.add(base);
+      for (let i = 0; i < 4; i++) {
+        const l = mesh(geo.line, emberMat, (rnd() - 0.5) * o.halfW * 1.2, 0.04, -o.halfL + 0.4 + (i * (o.halfL * 2 - 0.8)) / 3);
+        l.rotation.y = (i % 2 ? 1 : -1) * (0.5 + rnd() * 0.4);
+        g.add(l);
+      }
+      return { root: g };
+    },
+    hole(o) {
+      const g = new THREE.Group();
+      const base = mesh(geo.unit, darkDecal, 0, 0.02, 0);
+      base.scale.set(o.halfW * 2, 1, o.halfL * 2);
+      g.add(base);
+      const near = mesh(geo.line, emberMat, 0, 0.04, o.halfL);
+      near.rotation.y = Math.PI / 2;
+      near.scale.set(1.4, 1, (o.halfW * 2) / 1.5);
+      const inner = mesh(geo.line, emberMat, -o.halfW, 0.04, 0);
+      inner.scale.set(1, 1, (o.halfL * 2) / 1.5);
+      g.add(near, inner);
+      return { root: g };
+    },
+    blast(o) {
+      const g = new THREE.Group();
+      // 예고: 붉은 바닥 + 네 귀퉁이 빛기둥 (멀리서도 보이게)
+      const warnMat = emitMaterial(shared, new THREE.Color(5.0, 0.22, 0.14), { opacity: 0, offset: true });
+      const warn = new THREE.Group();
+      const floor = mesh(geo.unit, warnMat, 0, 0.03, 0);
+      floor.scale.set(o.halfW * 2, 1, o.halfL * 2);
+      warn.add(floor);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) warn.add(mesh(geo.pillar, pillarMat, sx * o.halfW, 4.5, sz * o.halfL));
+      const fireMat = emitMaterial(shared, new THREE.Color(7.0, 3.2, 0.9), { additive: true, opacity: 0 });
+      const fire = mesh(geo.ball, fireMat, 0, 1, 0);
+      const scorch = mesh(geo.unit, darkDecal, 0, 0.02, 0);
+      scorch.scale.set(o.halfW * 2, 1, o.halfL * 2);
+      g.add(warn, fire, scorch);
+      return { root: g, warn, warnMat, fire, fireMat, scorch };
+    },
+  };
+  const views = game.course.obstacles.map((o) => {
+    const v = builders[o.type](o);
+    v.o = o;
+    v.root.traverse((n) => (n.frustumCulled = false));
+    v.root.visible = false;
+    scene.add(v.root);
+    if (v.mark) {
+      v.mark.frustumCulled = false;
+      v.mark.visible = false;
+      scene.add(v.mark);
+    }
+    return v;
+  });
+
+  return {
+    followers,
+    wall,
+    // base: 되감기 기준 거리 (차의 화면 z = -(거리 - base))
+    // wallAdvance: 따라잡힌 뒤 먼지 벽이 화면을 덮도록 더 밀어 넣는 거리
+    update(base, time, viewDistance, wallAdvance = 0) {
+      const car = game.car;
+      const carZ = -(car.distance - base);
+      followers.position.z = carZ - 550;
+      for (const r of ranged) r.object.visible = r.range.y > car.distance - 320 && r.range.x < car.distance + 1400;
+      for (const f of fixed) {
+        const rel = f.d - car.distance;
+        f.object.visible = rel > -260 && rel < 1500;
+        f.object.position.z = -(f.d - base);
+      }
+      wall.position.z = -(game.collapseD + wallAdvance - base);
+      wall.visible = game.phase !== 'ready';
+
+      const ex = cfg.explosion;
+      for (const v of views) {
+        const o = v.o;
+        const rel = o.d - car.distance;
+        const show = !o.gone && rel > -60 && rel < viewDistance + 120 && !(o.hit && o.type === 'debris_small');
+        v.root.visible = show;
+        if (v.mark) v.mark.visible = false;
+        if (!show) continue;
+        const z = -(o.d - base);
+        v.root.position.set(o.x, o.y, z);
+        if (o.type === 'falling') {
+          v.root.visible = o.state !== 'idle';
+          if (o.state === 'falling') {
+            v.mark.visible = true;
+            v.mark.position.set(o.x, 0.04, z);
+            v.markMat.uniforms.uOpacity.value = 0.55 + 0.45 * Math.sin(time * 26);
+            v.root.rotation.x = o.y * 0.05;
+          } else v.root.rotation.x = 0;
+        } else if (o.type === 'blast') {
+          v.warn.visible = o.state === 'warn';
+          v.fire.visible = o.state === 'blast';
+          v.scorch.visible = o.state === 'blast' || o.state === 'done';
+          if (o.state === 'warn') {
+            // 예고: 터질 때가 가까울수록 빨리 깜빡인다
+            const t = o.timer / ex.warnSec;
+            v.warnMat.uniforms.uOpacity.value = 0.45 + 0.5 * Math.abs(Math.sin(o.timer * (9 + 16 * t)));
+          } else if (o.state === 'blast') {
+            const t = Math.min(1, o.timer / ex.blastSec);
+            const r = (o.halfW + 2.5) * (0.35 + 0.65 * Math.sqrt(t));
+            v.fire.scale.set(r, r * 1.5, Math.max(r, o.halfL * (0.4 + 0.6 * t)));
+            v.fireMat.uniforms.uOpacity.value = 1 - t * t;
+          }
+        } else if (o.type === 'traffic' && o.hit) {
+          v.root.rotation.y = 0.5; // 들이받힌 차는 옆으로 틀어진다
+        } else if (o.type === 'traffic') v.root.rotation.y = 0;
+      }
+    },
+  };
+}

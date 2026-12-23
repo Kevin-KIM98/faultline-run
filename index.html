@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#120c0a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>FAULTLINE RUN — M1 시험판</title>
+    <title>FAULTLINE RUN — M2 시험판</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./src/style.css" />
     <script type="importmap">
@@ -24,7 +24,7 @@
     <!-- 주행 화면 표시 -->
     <div id="hud" hidden>
       <div class="hud-top-left">
-        <span class="badge">M1 시험판</span>
+        <span class="badge">M2 시험판</span>
         <span id="fps" class="fps">-- fps</span>
       </div>
       <div class="hud-top-right">
@@ -32,6 +32,26 @@
         <button id="btn-full" type="button" class="chip" hidden>전체 화면</button>
         <button id="btn-restart" type="button" class="chip">다시</button>
       </div>
+      <!-- 진행 막대: 붉은 부분이 무너진 구간, 흰 표시가 내 차 -->
+      <div class="hud-progress">
+        <div class="prog-info">
+          <span id="gap" class="gap">붕괴 <b id="gap-num">120</b>m 뒤</span>
+          <span id="section" class="section">도심</span>
+          <span class="remain">터널까지 <b id="remain">4200</b>m</span>
+        </div>
+        <div class="prog-bar">
+          <div id="prog-ticks"></div>
+          <div id="prog-collapse" class="prog-collapse"></div>
+          <div id="prog-car" class="prog-car"></div>
+        </div>
+      </div>
+      <div class="hud-durability">
+        <span>내구도 <b id="dur-num">100</b></span>
+        <div class="dur-bar"><div id="dur-fill" class="dur-fill"></div></div>
+      </div>
+      <div id="notice" class="notice" hidden></div>
+      <div id="toast" class="toast"></div>
+      <div id="hit-flash" class="hit-flash"></div>
       <div class="hud-speed">
         <div class="speed-row">
           <span id="gear" class="gear">1</span>
@@ -58,10 +78,26 @@
       </div>
     </div>
 
+    <!-- 결과 화면 -->
+    <div id="result" class="overlay result" hidden>
+      <div class="panel">
+        <p class="kicker" id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p class="stars" id="result-stars" hidden></p>
+        <p class="lead" id="result-lead"></p>
+        <dl class="stats" id="result-stats"></dl>
+        <div class="result-buttons">
+          <button id="btn-continue" type="button" class="start-btn" hidden>이어 하기</button>
+          <button id="btn-retry" type="button" class="start-btn">다시 하기</button>
+        </div>
+        <p class="hint" id="result-hint"></p>
+      </div>
+    </div>
+
     <!-- 시작 화면 -->
     <div id="start" class="overlay">
       <div class="panel">
-        <p class="kicker">M1 시험판 · 조작감과 화질 확인용</p>
+        <p class="kicker">M2 시험판 · 코스 처음부터 끝까지</p>
         <h1>FAULTLINE RUN</h1>
         <p class="lead" id="start-status">불러오는 중…</p>
         <div class="controls controls-pc">
@@ -75,6 +111,7 @@
           <span>오른쪽 아래 <b>브레이크</b> (조향과 함께 누르면 드리프트)</span>
           <span>오른쪽 위 <b>부스터</b></span>
         </div>
+        <p class="best" id="best-record" hidden></p>
         <div class="quality-pick" role="group" aria-label="화질">
           <span>화질</span>
           <button type="button" class="seg" data-quality="high">높음</button>

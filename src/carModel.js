@@ -188,6 +188,7 @@ export function createCarModel(cfg) {
   shadow.position.set(0, 0.03, 0.5);
   shadow.renderOrder = 1;
   root.add(shadow);
+  const shadowOpacity = shadow.material.opacity;
 
   let wheelAngle = 0;
   let roll = 0;
@@ -207,11 +208,16 @@ export function createCarModel(cfg) {
     ],
     update(dt, car, time) {
       root.position.x = car.x;
+      root.position.y = car.y;
       root.rotation.y = -car.yaw;
+      // 그림자는 노면에 남고, 높이 뜨면 흐려진다 (끊긴 도로 위·추락 중에는 숨긴다)
+      shadow.position.y = 0.03 - car.y;
+      shadow.visible = car.y > -0.01;
+      shadow.material.opacity = shadowOpacity * Math.max(0.25, 1 - car.y / 8);
       // 차체 기울어짐: 옆으로 쏠림, 가속·제동 시 앞뒤 끄덕임
       const rollTarget = car.steer * cfg.steering.bodyRollDeg * (Math.PI / 180) * Math.min(1, car.speed / 30) + car.slip * 0.12;
       roll += (rollTarget - roll) * Math.min(1, dt * 7);
-      const pitchTarget = car.braking ? 0.022 : car.boosting ? -0.03 : -0.008 * (1 - Math.min(1, car.speed / car.vTop));
+      const pitchTarget = car.airborne ? Math.max(-0.22, Math.min(0.14, car.vy * 0.012)) : car.braking ? 0.022 : car.boosting ? -0.03 : -0.008 * (1 - Math.min(1, car.speed / car.vTop));
       pitch += (pitchTarget - pitch) * Math.min(1, dt * 6);
       body.rotation.z = roll;
       body.rotation.x = pitch;

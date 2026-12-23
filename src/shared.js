@@ -1,5 +1,6 @@
 // 여러 재질이 함께 쓰는 것: 하늘 색 계산식, 안개, 코드로 만든 노이즈 텍스처
 import * as THREE from 'three';
+import { mulberry32 } from './rng.js';
 
 // 방향 → 노을 하늘 색. 하늘 돔, 건물 유리, 낮음 화질 노면 반사가 같은 식을 쓴다.
 export const SKY_GLSL = /* glsl */ `
@@ -21,6 +22,24 @@ vec3 skyColor(vec3 d) {
 }
 `;
 
+// 커브: 차보다 앞쪽에 있는 것을 거리의 제곱만큼 옆으로 민다 (도로가 휘어 보인다).
+// uBend = (휨 세기 1/2R, 휨 기준 z = 차 위치, 되감기 기준 거리, 안 씀)
+// 코스 거리 = uBend.z - (휘기 전 z). 재질마다 uShow(보이는 거리 범위)·uHide(잘라낼 거리 범위)를 가진다.
+export const BEND_GLSL = /* glsl */ `
+uniform vec4 uBend;
+uniform vec2 uShow;
+uniform vec2 uHide;
+bool courseHidden(float z) {
+  float along = uBend.z - z;
+  return along < uShow.x || along > uShow.y || (along > uHide.x && along < uHide.y);
+}
+vec3 bendPos(vec3 p) {
+  float d = max(0.0, uBend.y - p.z);
+  p.x += uBend.x * d * d;
+  return p;
+}
+`;
+
 // 거리 안개. 해 쪽을 볼수록 안개가 금빛으로 밝아진다.
 export const FOG_GLSL = /* glsl */ `
 uniform float uFogDensity;
@@ -31,16 +50,6 @@ vec3 applyFog(vec3 col, vec3 viewDir, float dist) {
 }
 `;
 
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 export { mulberry32 };
 
 // 이어 붙여도 경계가 보이지 않는 노이즈 (256×256, 채널마다 다른 무늬)

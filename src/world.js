@@ -1,6 +1,7 @@
 // 노을 하늘, 건물, 가로등, 간판, 보도. 300m 구간 하나를 만들어 앞뒤로 4번 늘어놓는다.
 import * as THREE from 'three';
-import { SKY_GLSL, FOG_GLSL, mulberry32 } from './shared.js';
+import { SKY_GLSL, FOG_GLSL, BEND_GLSL, mulberry32 } from './shared.js';
+import { propMaterial, emitMaterial, rangeUniforms } from './materials.js';
 
 const CHUNKS = [1, 0, -1, -2]; // 구간 번호 → z 오프셋 = 번호 × 300m (차는 늘 0번 구간 안)
 
@@ -39,16 +40,22 @@ const BUILDING_VERT = /* glsl */ `
 attribute float aSeed;
 attribute vec3 aTint;
 varying vec3 vWorld;
+varying vec3 vPos;
 varying vec3 vN;
 varying float vSeed;
 varying vec3 vTint;
+${BEND_GLSL}
 void main() {
   vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
   vWorld = wp.xyz;
+  vPos = bendPos(wp.xyz);
   vN = normal;
   vSeed = aSeed;
   vTint = aTint;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
+  // 도심이 끝난 뒤(해안도로·터널)와 끊긴 도로 옆에는 건물을 세우지 않는다
+  vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  if (courseHidden(c.z)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
 
@@ -57,6 +64,7 @@ uniform sampler2D uRand;
 uniform vec3 uSunColor;
 uniform float uLoop;
 varying vec3 vWorld;
+varying vec3 vPos;
 varying vec3 vN;
 varying float vSeed;
 varying vec3 vTint;
@@ -64,7 +72,7 @@ ${SKY_GLSL}
 ${FOG_GLSL}
 void main() {
   vec3 N = normalize(vN);
-  vec3 toP = vWorld - cameraPosition;
+  vec3 toP = vPos - cameraPosition;
   float dist = length(toP);
   vec3 V = toP / dist;
   float side = 1.0 - step(0.5, abs(N.y));
@@ -118,55 +126,16 @@ void main() {
 }
 `;
 
-// 단색 소품용 (보도, 가로등 기둥, 땅): 해 + 하늘빛 + 안개
-const PROP_VERT = /* glsl */ `
-varying vec3 vWorld;
-varying vec3 vN;
-void main() {
-  #ifdef USE_INSTANCING
-    vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-    vN = mat3(modelMatrix) * mat3(instanceMatrix) * normal;
-  #else
-    vec4 wp = modelMatrix * vec4(position, 1.0);
-    vN = mat3(modelMatrix) * normal;
-  #endif
-  vWorld = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}
-`;
-const PROP_FRAG = /* glsl */ `
-uniform vec3 uColor;
-uniform vec3 uSunColor;
-uniform float uGloss;
-varying vec3 vWorld;
-varying vec3 vN;
-${SKY_GLSL}
-${FOG_GLSL}
-void main() {
-  vec3 N = normalize(vN);
-  vec3 toP = vWorld - cameraPosition;
-  float dist = length(toP);
-  vec3 V = toP / dist;
-  vec3 light = vec3(0.42, 0.37, 0.46) + uSunColor * max(dot(N, uSunDir), 0.0);
-  vec3 col = uColor * light;
-  // 젖은 표면 느낌: 비스듬히 볼수록 하늘이 비친다
-  float F = uGloss * pow(1.0 - max(dot(N, -V), 0.0), 4.0);
-  vec3 R = reflect(V, N);
-  R.y = abs(R.y);
-  col = mix(col, min(skyColor(R), vec3(4.0)), F);
-  col = applyFog(col, V, dist);
-  gl_FragColor = vec4(col, 1.0);
-}
-`;
-
 const GLOW_VERT = /* glsl */ `
 uniform float uScale;
 uniform float uSize;
 uniform float uFogDensity;
 varying float vFade;
+${BEND_GLSL}
 void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mv;
+  vec4 wp = modelMatrix * vec4(position, 1.0);
+  vec4 mv = viewMatrix * vec4(bendPos(wp.xyz), 1.0);
+  gl_Position = courseHidden(wp.z) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
   gl_PointSize = min(uSize * uScale / max(-mv.z, 1.0), 220.0);
   vFade = exp(-pow(-mv.z * uFogDensity, 2.0));
 }
@@ -182,24 +151,10 @@ void main() {
 }
 `;
 
-function propMaterial(shared, sunColor, color, gloss = 0) {
-  return new THREE.ShaderMaterial({
-    vertexShader: PROP_VERT,
-    fragmentShader: PROP_FRAG,
-    uniforms: {
-      uSunDir: shared.uSunDir,
-      uFogDensity: shared.uFogDensity,
-      uSunColor: { value: sunColor },
-      uColor: { value: new THREE.Color(color) },
-      uGloss: { value: gloss },
-    },
-  });
-}
-
-export function createWorld({ scene, renderer, track, shared, noiseTex, randTex }) {
+// ranges: { gap: [끊긴 도로 시작, 끝], cityEnd: 건물이 끝나는 거리, tunnelStart }
+export function createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges }) {
   const L = track.loopLengthM;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
-  const sunColor = new THREE.Color(2.6, 1.55, 0.7);
   const rnd = mulberry32(track.seed);
   const dummy = new THREE.Object3D();
 
@@ -240,17 +195,24 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex 
   // ── 땅과 보도 (차를 따라다니는 긴 판)
   const followers = new THREE.Group();
   scene.add(followers);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 1500), propMaterial(shared, sunColor, 0x0b0b0d, 0.0));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.06;
-  followers.add(ground);
-  const walkMat = propMaterial(shared, sunColor, 0x2c2b2e, 0.22);
-  const curbMat = propMaterial(shared, sunColor, 0x48474a, 0.18);
+  // 길이 방향으로 잘게 나눠야 커브에서 부드럽게 휜다
+  // 땅은 둘로 나눈다: 오른쪽 절반은 해안도로에서 바다가 보이도록 치운다
+  const edge = roadHalf + track.sidewalkWidthM;
+  const groundL = new THREE.Mesh(new THREE.PlaneGeometry(1500 + edge, 1500, 1, 150), propMaterial(shared, 0x0b0b0d, 0.0, { hide: ranges.gap }));
+  groundL.rotation.x = -Math.PI / 2;
+  groundL.position.set(edge - (1500 + edge) / 2, -0.06, 0);
+  followers.add(groundL);
+  const groundR = new THREE.Mesh(new THREE.PlaneGeometry(1500, 1500, 1, 150), propMaterial(shared, 0x0b0b0d, 0.0, { show: [-1e9, ranges.cityEnd], hide: ranges.gap }));
+  groundR.rotation.x = -Math.PI / 2;
+  groundR.position.set(edge + 750, -0.06, 0);
+  followers.add(groundR);
+  const walkMat = propMaterial(shared, 0x2c2b2e, 0.22, { hide: ranges.gap });
+  const curbMat = propMaterial(shared, 0x48474a, 0.18, { hide: ranges.gap });
   for (const s of [-1, 1]) {
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(track.sidewalkWidthM, 0.16, 1500), walkMat);
+    const walk = new THREE.Mesh(new THREE.BoxGeometry(track.sidewalkWidthM, 0.16, 1500, 1, 1, 150), walkMat);
     walk.position.set(s * (roadHalf + track.sidewalkWidthM / 2), 0.08, 0);
     followers.add(walk);
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.2, 1500), curbMat);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.2, 1500, 1, 1, 150), curbMat);
     curb.position.set(s * (roadHalf + 0.125), 0.1, 0);
     followers.add(curb);
   }
@@ -298,8 +260,9 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex 
     uniforms: {
       uSunDir: shared.uSunDir,
       uFogDensity: shared.uFogDensity,
+      ...rangeUniforms(shared, { show: [-1e9, ranges.cityEnd - 25], hide: [ranges.gap[0] - 25, ranges.gap[1] + 25] }),
       uRand: { value: randTex },
-      uSunColor: { value: sunColor },
+      uSunColor: shared.uSunColor,
       uLoop: { value: L },
     },
   });
@@ -326,7 +289,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex 
 
   // ── 세로 간판 (빛나는 판)
   const signColors = [new THREE.Color(2.4, 0.5, 1.1), new THREE.Color(0.4, 2.0, 1.8), new THREE.Color(2.4, 1.3, 0.4), new THREE.Color(1.8, 1.8, 2.2)];
-  const signs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 1, 0.25), new THREE.MeshBasicMaterial(), layout.signs.length * CHUNKS.length);
+  const signs = new THREE.InstancedMesh(new THREE.BoxGeometry(0.9, 1, 0.25), emitMaterial(shared, new THREE.Color(1, 1, 1), { show: [-1e9, ranges.cityEnd - 25], hide: [ranges.gap[0] - 25, ranges.gap[1] + 25] }), layout.signs.length * CHUNKS.length);
   n = 0;
   for (const c of CHUNKS) {
     for (const s of layout.signs) {
@@ -347,14 +310,15 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex 
   const poleX = roadHalf + 0.9;
   const headX = roadHalf - 1.2;
   const H = track.lampHeightM;
-  const poleMat = propMaterial(shared, sunColor, 0x1c1c20, 0.3);
+  const lampRange = { show: [-1e9, ranges.tunnelStart - 10], hide: [ranges.gap[0] - 4, ranges.gap[1] + 4] };
+  const poleMat = propMaterial(shared, 0x1c1c20, 0.3, lampRange);
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.11, H, 6);
   poleGeo.translate(0, H / 2, 0);
   const armGeo = new THREE.BoxGeometry(poleX - headX + 0.5, 0.1, 0.14);
   const headGeo = new THREE.BoxGeometry(1.0, 0.12, 0.34);
   const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampCount);
   const arms = new THREE.InstancedMesh(armGeo, poleMat, lampCount);
-  const heads = new THREE.InstancedMesh(headGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(5.0, 3.2, 1.6) }), lampCount);
+  const heads = new THREE.InstancedMesh(headGeo, emitMaterial(shared, new THREE.Color(5.0, 3.2, 1.6), lampRange), lampCount);
   const glowPos = new Float32Array(lampCount * 3);
   n = 0;
   dummy.scale.set(1, 1, 1);
@@ -385,7 +349,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex 
   const glowMat = new THREE.ShaderMaterial({
     vertexShader: GLOW_VERT,
     fragmentShader: GLOW_FRAG,
-    uniforms: { uFogDensity: shared.uFogDensity, uScale: { value: 500 }, uSize: { value: 2.6 }, uColor: { value: new THREE.Color(1.0, 0.6, 0.26) } },
+    uniforms: { uFogDensity: shared.uFogDensity, ...rangeUniforms(shared, { show: [-1e9, ranges.tunnelStart - 10] }), uScale: { value: 500 }, uSize: { value: 2.6 }, uColor: { value: new THREE.Color(1.0, 0.6, 0.26) } },
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,

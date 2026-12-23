@@ -1,13 +1,17 @@
 // 젖은 도로. 높음: 장면을 거울처럼 한 번 더 그려 실시간 반사 / 낮음: 하늘 계산식으로 만든 반사
 import * as THREE from 'three';
-import { SKY_GLSL, FOG_GLSL } from './shared.js';
+import { SKY_GLSL, FOG_GLSL, BEND_GLSL } from './shared.js';
+import { rangeUniforms } from './materials.js';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
+varying vec3 vPos;
+${BEND_GLSL}
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
-  vWorld = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  vWorld = wp.xyz;       // 무늬용 (휘기 전 좌표)
+  vPos = bendPos(wp.xyz); // 화면에 보이는 위치
+  gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }
 `;
 
@@ -27,9 +31,12 @@ uniform vec3 uCar;      // 차 위치 (x, 브레이크 세기, z)
 uniform sampler2D uRand;
 uniform float uFaceX;   // 길가 건물 벽까지의 거리
 uniform float uLoop;
+uniform float uTunnelStart;
 varying vec3 vWorld;
+varying vec3 vPos;
 ${SKY_GLSL}
 ${FOG_GLSL}
+${BEND_GLSL}
 
 #ifndef REALTIME_REFL
 // 낮음 화질: 실제로 다시 그리지 않고, 반사 방향이 길가 건물 벽에 닿는지 계산해서 흉내 낸다
@@ -61,7 +68,9 @@ vec3 lampStreak(vec3 wp, vec3 R, float side, float kOff) {
 
 void main() {
   vec3 wp = vWorld;
-  vec3 toP = wp - cameraPosition;
+  if (courseHidden(wp.z)) discard; // 끊긴 도로
+  float inTunnel = smoothstep(uTunnelStart - 6.0, uTunnelStart + 30.0, uBend.z - wp.z);
+  vec3 toP = vPos - cameraPosition;
   float dist = length(toP);
   vec3 V = toP / dist;
   float ax = abs(wp.x);
@@ -103,7 +112,7 @@ void main() {
 
   vec3 refl;
   #ifdef REALTIME_REFL
-    vec4 rc = uReflVP * vec4(wp, 1.0);
+    vec4 rc = uReflVP * vec4(vPos, 1.0);
     vec2 ruv = rc.xy / rc.w * 0.5 + 0.5;
     ruv += slope * vec2(0.32, 0.7);
     float b = mix(0.022, 0.003, puddle);
@@ -119,14 +128,17 @@ void main() {
     refl = canyonReflection(wp, R, 1.0 - puddle);
     refl += lampStreak(wp, R, 1.0, 0.0) + lampStreak(wp, R, -1.0, 0.0);
     refl += lampStreak(wp, R, 1.0, -1.0) + lampStreak(wp, R, -1.0, -1.0);
+    // 터널 안에서는 하늘 대신 천장 조명 줄이 비친다
+    float strip = exp(-pow((abs(wp.x) - 9.0) / 2.2, 2.0));
+    refl = mix(refl, vec3(1.6, 0.95, 0.42) * (0.10 + strip * 1.1), inTunnel);
   #endif
 
   // 빛: 낮은 해 + 하늘빛 + 가로등 아래 빛 웅덩이 + 차 전조등·후미등
-  vec3 light = vec3(0.50, 0.44, 0.52) + uSunColor * max(dot(N, uSunDir), 0.0);
+  vec3 light = mix(vec3(0.50, 0.44, 0.52) + uSunColor * max(dot(N, uSunDir), 0.0), vec3(0.62, 0.42, 0.24), inTunnel);
   float lk = floor((wp.z - uLampPhase) / uLampSpacing + 0.5);
   float dz = wp.z - (lk * uLampSpacing + uLampPhase);
   float dxl = ax - uLampX;
-  light += uLampColor * exp(-(dz * dz + dxl * dxl) / 34.0) * 2.2;
+  light += uLampColor * exp(-(dz * dz + dxl * dxl) / 34.0) * 2.2 * (1.0 - inTunnel);
   float hx = wp.x - uCar.x;
   float hz = uCar.z - wp.z;
   light += vec3(1.0, 0.93, 0.80) * exp(-(hx * hx / 7.0 + (hz - 10.0) * (hz - 10.0) / 60.0)) * 2.6;
@@ -139,7 +151,7 @@ void main() {
 }
 `;
 
-export function createRoad({ track, shared, noiseTex, randTex, halfFloat }) {
+export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges }) {
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
 
   const reflRT = new THREE.WebGLRenderTarget(4, 4, {
@@ -161,7 +173,9 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat }) {
       uNoise: { value: noiseTex },
       uRefl: { value: reflRT.texture },
       uReflVP: { value: new THREE.Matrix4() },
-      uSunColor: { value: new THREE.Color(2.6, 1.55, 0.7) },
+      uSunColor: shared.uSunColor,
+      ...rangeUniforms(shared, { hide: ranges.gap }),
+      uTunnelStart: { value: ranges.tunnelStart },
       uRoadHalf: { value: roadHalf },
       uLaneW: { value: track.laneWidthM },
       uLampSpacing: { value: track.lampSpacingM },
@@ -176,7 +190,7 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat }) {
     },
   });
 
-  const geo = new THREE.PlaneGeometry(roadHalf * 2, 1500);
+  const geo = new THREE.PlaneGeometry(roadHalf * 2, 1500, 1, 150);
   geo.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;

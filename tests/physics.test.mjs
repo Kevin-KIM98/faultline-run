@@ -83,7 +83,7 @@ test('드리프트: 1초에 게이지가 기획 수치만큼 찬다', () => {
     if (car.drifting) driftTime += DT;
   });
   const gained = car.boostPct - before;
-  const expected = cfg.boost.driftChargePctPerSec * driftTime + cfg.boost.m1PassiveChargePctPerSec * 1;
+  const expected = cfg.boost.driftChargePctPerSec * driftTime + cfg.boost.passiveChargePctPerSec * 1;
   assert.ok(driftTime > 0.9, `드리프트 시간 ${driftTime.toFixed(2)}초`);
   assert.ok(Math.abs(gained - expected) < 0.3, `충전 ${gained.toFixed(2)}% / 기대 ${expected.toFixed(2)}%`);
 });

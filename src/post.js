@@ -13,6 +13,7 @@ const FinalShader = {
     uBlur: { value: 0 },
     uLines: { value: 0 },
     uBoost: { value: 0 },
+    uDanger: { value: 0 },
     uAspect: { value: 1.78 },
     uTime: { value: 0 },
     uExposure: { value: 0.86 },
@@ -31,6 +32,7 @@ const FinalShader = {
     uniform float uBlur;
     uniform float uLines;
     uniform float uBoost;
+    uniform float uDanger;
     uniform float uAspect;
     uniform float uTime;
     uniform float uExposure;
@@ -78,6 +80,9 @@ const FinalShader = {
 
       // 부스터: 가장자리에 푸른 기운
       col += vec3(0.10, 0.28, 0.55) * uBoost * smoothstep(0.5, 1.2, r) * 0.6;
+
+      // 붕괴가 가까우면 가장자리가 붉게 맥박친다
+      col += vec3(0.9, 0.08, 0.02) * uDanger * smoothstep(0.55, 1.25, r) * (0.55 + 0.45 * sin(uTime * 9.0));
 
       // 톤 매핑 → 황금빛 색보정
       col = aces(col * uExposure);
@@ -151,7 +156,7 @@ export function createPost(renderer, scene, camera) {
       composer.setSize(width, height);
       finalPass.uniforms.uAspect.value = width / height;
     },
-    // state: { speedRatio 0..1, boost 0..1, time, carPos(Vector3), aheadPos(Vector3) }
+    // state: { speedRatio 0..1, boost 0..1, danger 0..1, time, carPos(Vector3), aheadPos(Vector3) }
     render(state) {
       const u = finalPass.uniforms;
       proj.copy(state.aheadPos).project(camera);
@@ -162,6 +167,7 @@ export function createPost(renderer, scene, camera) {
       u.uBlur.value = Math.min(1.6, s * s * 1.0 + state.boost * 0.6);
       u.uLines.value = Math.min(1.5, s * s + state.boost * 0.5);
       u.uBoost.value = state.boost;
+      u.uDanger.value = state.danger || 0;
       u.uTime.value = state.time % 1000;
       composer.render();
     },

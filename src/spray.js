@@ -1,5 +1,6 @@
 // 물보라: 바퀴 뒤에서 튀는 물방울과 물안개. 화질에 따라 최대 개수만 바뀐다.
 import * as THREE from 'three';
+import { BEND_GLSL } from './shared.js';
 
 const VERT = /* glsl */ `
 attribute float aAge;   // 0 → 1 (1이면 사라짐)
@@ -7,8 +8,9 @@ attribute float aSize;
 uniform float uScale;
 varying float vAge;
 varying float vFade;
+${BEND_GLSL}
 void main() {
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vec4 mv = viewMatrix * vec4(bendPos(position), 1.0);
   gl_Position = projectionMatrix * mv;
   float d = max(-mv.z, 0.1);
   gl_PointSize = aAge >= 1.0 ? 0.0 : min(aSize * (1.0 + aAge * 3.5) * uScale / d, 160.0);
@@ -30,7 +32,7 @@ void main() {
 }
 `;
 
-export function createSpray(scene, capacity) {
+export function createSpray(scene, capacity, shared) {
   const pos = new Float32Array(capacity * 3);
   const age = new Float32Array(capacity).fill(1);
   const size = new Float32Array(capacity);
@@ -46,6 +48,9 @@ export function createSpray(scene, capacity) {
     fragmentShader: FRAG,
     uniforms: {
       uScale: { value: 600 },
+      uBend: shared.uBend,
+      uShow: { value: new THREE.Vector2(-1e9, 1e9) },
+      uHide: { value: new THREE.Vector2(1e9, 1e9) },
       uColor: { value: new THREE.Color(1.05, 0.82, 0.6) }, // 역광을 받아 금빛으로 빛나는 물
       uOpacity: { value: 0.3 },
     },
