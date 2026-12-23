@@ -12,7 +12,9 @@
       "motionBlurSamples": 12,
       "bloom": true,
       "speedLines": false,
-      "sprayMax": 4000,
+      "sprayMax": 2600,
+      "smokeMax": 1400,
+      "fxScale": 1,
       "shardMax": 260,
       "shardsPerSmash": 30
     },
@@ -26,7 +28,9 @@
       "motionBlurSamples": 0,
       "bloom": false,
       "speedLines": true,
-      "sprayMax": 600,
+      "sprayMax": 420,
+      "smokeMax": 180,
+      "fxScale": 0.35,
       "shardMax": 90,
       "shardsPerSmash": 14
     }

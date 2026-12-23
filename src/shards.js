@@ -68,18 +68,18 @@ export function createShards({ scene, shared, capacity }) {
       limit = shardMax;
       perSmash = shardsPerSmash;
     },
-    // o: { x, z, halfW, halfL, color, carX, speed(m/s), big }
+    // o: { x, z, halfW, halfL, color, carX, speed(m/s), big, amount(양 배수), y(높이 범위) }
     burst(o) {
-      const n = o.big ? perSmash : Math.ceil(perSmash * 0.5);
+      const n = Math.ceil((o.big ? perSmash : perSmash * 0.5) * (o.amount || 1));
       for (const [pool, count, spark] of [[chunks, n, false], [sparks, Math.ceil(n * 0.6), true]]) {
         for (let i = 0; i < count; i++) {
           const [s, idx] = pool.spawn(limit);
           s.max = s.life = spark ? rand(0.35, 0.7) : rand(0.8, 1.5);
           s.size = spark ? rand(0.06, 0.16) : rand(0.18, o.big ? 0.85 : 0.4);
-          s.p.set(o.x + rand(-o.halfW, o.halfW), rand(0.3, o.big ? 2.2 : 0.8), o.z + rand(-1, 1) * Math.min(o.halfL, 2));
+          s.p.set(o.x + rand(-o.halfW, o.halfW), o.y ? rand(o.y[0], o.y[1]) : rand(0.3, o.big ? 2.2 : 0.8), o.z + rand(-1, 1) * Math.min(o.halfL, 2));
           // 차와 비슷한 속도로 앞으로 튀어야 눈앞에서 흩어지는 것이 보인다. 옆으로는 차에서 멀어지는 쪽으로.
           const side = Math.sign(s.p.x - o.carX) || (Math.random() < 0.5 ? -1 : 1);
-          s.v.set(side * rand(2, 13), rand(2, 10), -o.speed * rand(0.8, 1.35));
+          s.v.set(side * rand(2, 13), o.y ? rand(-4, 3) : rand(2, 10), -o.speed * rand(0.8, 1.35) + rand(-3, 3));
           s.r.set(rand(0, 6), rand(0, 6), rand(0, 6));
           s.w.set(rand(-12, 12), rand(-12, 12), rand(-12, 12));
           if (spark) pool.color(idx, white);

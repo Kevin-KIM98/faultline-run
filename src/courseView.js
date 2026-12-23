@@ -220,7 +220,6 @@ export function createCourseView({ scene, shared, track, game }) {
     unit: flat(new THREE.PlaneGeometry(1, 1)),
     line: new THREE.BoxGeometry(0.2, 0.04, 1.5),
     ring: flat(new THREE.RingGeometry(1.2, 1.9, 24)),
-    ball: new THREE.SphereGeometry(1, 14, 10),
     pillar: new THREE.BoxGeometry(0.4, 9, 0.4),
   };
   const mesh = (g, m, x = 0, y = 0, z = 0) => {
@@ -298,8 +297,9 @@ export function createCourseView({ scene, shared, track, game }) {
       strip.scale.set(o.halfW * 2, 1, cfg.explosion.warnStripM);
       warn.add(strip);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) warn.add(mesh(geo.pillar, pillarMat, sx * o.halfW, 4.5, sz * o.halfL));
-      const fireMat = emitMaterial(shared, new THREE.Color(7.0, 3.2, 0.9), { additive: true, opacity: 0 });
-      const fire = mesh(geo.ball, fireMat, 0, 1, 0);
+      // 충격파: 바닥을 따라 퍼지는 빛 고리 (불꽃과 연기는 effects.js)
+      const fireMat = emitMaterial(shared, new THREE.Color(1.5, 0.55, 0.12), { additive: true, opacity: 0, offset: true });
+      const fire = mesh(geo.ring, fireMat, 0, 0.06, 0);
       const scorch = mesh(geo.unit, darkDecal, 0, 0.02, 0);
       scorch.scale.set(o.halfW * 2, 1, o.halfL * 2);
       g.add(warn, fire, scorch);
@@ -370,8 +370,8 @@ export function createCourseView({ scene, shared, track, game }) {
             v.stripMat.uniforms.uOpacity.value = 0.3 + 0.25 * blink;
           } else if (o.state === 'blast') {
             const t = Math.min(1, o.timer / ex.blastSec);
-            const r = (o.halfW + 2.5) * (0.35 + 0.65 * Math.sqrt(t));
-            v.fire.scale.set(r, r * 1.5, Math.max(r, o.halfL * (0.4 + 0.6 * t)));
+            const r = (o.halfW + 4) * (0.2 + 0.8 * Math.sqrt(t));
+            v.fire.scale.set(r, 1, r);
             v.fireMat.uniforms.uOpacity.value = 1 - t * t;
           }
         } else if (o.type === 'traffic' && o.hit) {

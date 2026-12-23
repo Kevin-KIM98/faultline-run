@@ -14,6 +14,7 @@ const FinalShader = {
     uLines: { value: 0 },
     uBoost: { value: 0 },
     uDanger: { value: 0 },
+    uFlash: { value: 0 },
     uAspect: { value: 1.78 },
     uTime: { value: 0 },
     uExposure: { value: 0.86 },
@@ -33,6 +34,7 @@ const FinalShader = {
     uniform float uLines;
     uniform float uBoost;
     uniform float uDanger;
+    uniform float uFlash;
     uniform float uAspect;
     uniform float uTime;
     uniform float uExposure;
@@ -83,6 +85,9 @@ const FinalShader = {
 
       // 붕괴가 가까우면 가장자리가 붉게 맥박친다
       col += vec3(0.9, 0.08, 0.02) * uDanger * smoothstep(0.55, 1.25, r) * (0.55 + 0.45 * sin(uTime * 9.0));
+
+      // 가까운 폭발의 빛: 화면 전체가 잠깐 달아오른다
+      col = col * (1.0 + uFlash * 0.8) + vec3(0.55, 0.24, 0.07) * uFlash;
 
       // 톤 매핑 → 황금빛 색보정
       col = aces(col * uExposure);
@@ -168,6 +173,7 @@ export function createPost(renderer, scene, camera) {
       u.uLines.value = Math.min(1.5, s * s + state.boost * 0.5);
       u.uBoost.value = state.boost;
       u.uDanger.value = state.danger || 0;
+      u.uFlash.value = state.flash || 0;
       u.uTime.value = state.time % 1000;
       composer.render();
     },

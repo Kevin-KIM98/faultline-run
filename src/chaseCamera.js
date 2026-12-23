@@ -24,13 +24,18 @@ export function createChaseCamera(camera) {
   let fov = SET.fovBase;
   let boost = 0;
   let camY = 0;
+  let jolt = 0; // 폭발·잔해 충격으로 생긴 흔들림 (금세 가라앉는다)
 
   return {
     settings: SET,
     get boostLevel() {
       return boost;
     },
+    kick(amount) {
+      jolt = Math.min(1.2, Math.max(jolt, amount));
+    },
     snap(car) {
+      jolt = 0;
       camX = car.x * SET.followX;
       yaw = 0;
       roll = 0;
@@ -50,7 +55,8 @@ export function createChaseCamera(camera) {
       fov += (fovTarget - fov) * Math.min(1, dt * 4);
 
       // 고속·부스터 때의 잔떨림
-      const shake = (ratio * ratio * 0.012 + boost * 0.03) * Math.min(1, car.speed / 20) + car.wallHit * 0.08 + car.impact * 0.22 + danger * danger * 0.05;
+      const shake = (ratio * ratio * 0.012 + boost * 0.03) * Math.min(1, car.speed / 20) + car.wallHit * 0.08 + car.impact * 0.22 + danger * danger * 0.05 + jolt * 0.16;
+      jolt = Math.max(0, jolt - dt * 2.6);
       const sx = (Math.sin(time * 47.0) + Math.sin(time * 71.3)) * shake;
       const sy = (Math.sin(time * 53.7) + Math.sin(time * 83.1)) * shake;
 

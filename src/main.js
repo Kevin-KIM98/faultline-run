@@ -1,4 +1,4 @@
-// FAULTLINE RUN — M2 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
+// FAULTLINE RUN — M3 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
 import * as THREE from 'three';
 import { createGame, createBot } from './game.js';
 import { createCarModel } from './carModel.js';
@@ -7,6 +7,8 @@ import { createRoad } from './road.js';
 import { createCourseView } from './courseView.js';
 import { createSpray } from './spray.js';
 import { createShards } from './shards.js';
+import { createVfx } from './vfx.js';
+import { createEffects } from './effects.js';
 import { createPost } from './post.js';
 import { createChaseCamera } from './chaseCamera.js';
 import { createInput } from './input.js';
@@ -43,7 +45,7 @@ const store = {
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [carCfg, track, quality, courseCfg, controls] = await Promise.all(['car', 'track', 'quality', 'course', 'controls'].map(loadJson));
+  const [carCfg, track, quality, courseCfg, controls, vfxCfg] = await Promise.all(['car', 'track', 'quality', 'course', 'controls', 'vfx'].map(loadJson));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const params = new URLSearchParams(location.search);
@@ -88,6 +90,15 @@ async function boot() {
   const spray = createSpray(scene, maxSpray, shared);
   const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
   const chase = createChaseCamera(camera);
+  const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
+  const fx = createEffects({
+    cfg: vfxCfg,
+    vfx,
+    shards: { burst: (o) => shards.burst({ ...o, z: -(o.d - base) }) },
+    game,
+    track,
+    kick: chase.kick,
+  });
   const hud = createHud({ course });
 
   // ── 화질 적용 (실행 중에도 바꿀 수 있다)
@@ -115,6 +126,8 @@ async function boot() {
     road.setRealtime(q.reflection === 'realtime');
     spray.setMax(q.sprayMax);
     shards.setQuality(q);
+    vfx.setMax(q.smokeMax);
+    fx.setQuality(q);
     layout();
     hud.setQualityLabel(q.label);
   }
@@ -161,6 +174,7 @@ async function boot() {
     spray.clear();
     shards.clear();
     chase.snap(car);
+    fx.reset();
     hud.hideResult();
   }
   function restart() {
@@ -265,6 +279,7 @@ async function boot() {
   }
   function handleEvents() {
     for (const e of game.drainEvents()) {
+      fx.onEvent(e);
       if (e.type === 'section') {
         const s = courseCfg.sections[e.index];
         hud.setSection(s.name);
@@ -285,6 +300,7 @@ async function boot() {
     }
   }
   function stepGame(dt) {
+    vfx.advance(dt);
     const cmd = botOn ? bot() : input.read();
     const before = car.distance;
     game.update(dt, cmd);
@@ -302,6 +318,7 @@ async function boot() {
   let acc = 0;
   let time = 0;
   let frameCount = 0;
+  let lastClock = 0;
 
   function frame(now) {
     requestAnimationFrame(frame);
@@ -347,7 +364,11 @@ async function boot() {
     shared.uSunDir.value.set(sunBase.x * ch + sunBase.z * sh, sunBase.y, -sunBase.x * sh + sunBase.z * ch);
 
     if (!game.invincible) combo = 0;
-    shards.update(dt * timeScale);
+    // 연출은 게임 안의 시간으로 흐른다 (멈춤·슬로모션에 맞춰)
+    const simDt = Math.min(0.1, vfx.clock - lastClock);
+    lastClock = vfx.clock;
+    fx.update(simDt);
+    shards.update(simDt);
     const danger = game.phase === 'running' ? game.danger : 0;
     model.root.position.z = carZ;
     model.update(dt, car, time);
@@ -375,7 +396,7 @@ async function boot() {
     road.renderReflection(renderer, scene, camera, hiddenInReflection);
     carPos.set(car.x, 0.6 + Math.max(car.y, -6), carZ);
     aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
-    post.render({ speedRatio: car.speed / car.vTop, boost: chase.boostLevel, danger, time, carPos, aheadPos });
+    post.render({ speedRatio: car.speed / car.vTop, boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
 
     hud.update(dt, car, carCfg.boost.minActivatePct, game, rawDt);
     frameCount++;
@@ -426,6 +447,7 @@ async function boot() {
       spray.clear();
       shards.clear();
       chase.snap(car);
+      fx.reset();
     },
     // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)
     settleCamera() {
@@ -433,6 +455,7 @@ async function boot() {
       for (let i = 0; i < 30; i++) chase.update(0.05, car, carZ, time, 0);
     },
     scene,
+    vfx,
     // 화면을 그리지 않고 규칙만 빠르게 돌린다 (끝나면 멈춘다)
     fastForward(seconds) {
       for (let i = 0; i < seconds / STEP && game.phase === 'running'; i++) stepGame(STEP);

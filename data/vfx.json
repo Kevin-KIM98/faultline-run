@@ -1,0 +1,15 @@
+{
+  "_comment": "연출 수치 (M3). 게임 규칙에는 영향을 주지 않는다. 개수는 화질 높음 기준이고 quality.json의 fxScale을 곱한다.",
+  "blast": { "fire": 46, "smoke": 26, "shards": 1.5, "flash": 0.55, "shake": 1.0, "reachM": 90 },
+  "roadsideBlast": { "everyM": 85, "fromM": 1930, "toM": 2570, "aheadM": 120, "sideM": 10.5, "fire": 20, "smoke": 14, "flash": 0.16, "shake": 0.25 },
+  "roadsideFire": { "everyM": 45, "fromM": 1880, "toM": 2620, "seeM": 200, "perSec": 9 },
+  "debrisLand": { "dust": 16, "shake": 0.5, "reachM": 70 },
+  "debrisTrail": { "perSec": 30 },
+  "smash": { "dust": 10 },
+  "hit": { "dust": 6 },
+  "landing": { "splash": 26, "shake": 0.5 },
+  "coastCrumble": { "aheadM": 105, "dust": 14, "splash": 14, "shake": 0.35 },
+  "danger": { "perSec": 46 },
+  "damagedCar": { "belowDurability": 40, "perSec": 14 },
+  "tunnelDust": { "perSec": 60 }
+}
