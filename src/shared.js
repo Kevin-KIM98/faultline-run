@@ -1,0 +1,131 @@
+// 여러 재질이 함께 쓰는 것: 하늘 색 계산식, 안개, 코드로 만든 노이즈 텍스처
+import * as THREE from 'three';
+
+// 방향 → 노을 하늘 색. 하늘 돔, 건물 유리, 낮음 화질 노면 반사가 같은 식을 쓴다.
+export const SKY_GLSL = /* glsl */ `
+uniform vec3 uSunDir;
+vec3 skyColor(vec3 d) {
+  float h = max(d.y, 0.0);
+  float t = pow(h, 0.5);
+  vec3 horizon = vec3(1.05, 0.54, 0.20);
+  vec3 mid = vec3(0.56, 0.28, 0.32);
+  vec3 zenith = vec3(0.07, 0.11, 0.27);
+  vec3 c = mix(horizon, mid, smoothstep(0.0, 0.42, t));
+  c = mix(c, zenith, smoothstep(0.32, 1.0, t));
+  float sd = max(dot(d, uSunDir), 0.0);
+  c += vec3(1.0, 0.50, 0.16) * pow(sd, 5.0) * 0.40;
+  c += vec3(1.0, 0.70, 0.34) * pow(sd, 48.0) * 0.9;
+  c += vec3(1.0, 0.86, 0.62) * smoothstep(0.99925, 0.99975, sd) * 12.0;
+  c = mix(c, vec3(0.10, 0.07, 0.06), smoothstep(0.0, -0.12, d.y));
+  return c;
+}
+`;
+
+// 거리 안개. 해 쪽을 볼수록 안개가 금빛으로 밝아진다.
+export const FOG_GLSL = /* glsl */ `
+uniform float uFogDensity;
+vec3 applyFog(vec3 col, vec3 viewDir, float dist) {
+  float f = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
+  vec3 fogDir = normalize(vec3(viewDir.x, 0.035, viewDir.z));
+  return mix(col, min(skyColor(fogDir), vec3(1.25, 0.72, 0.34)), f);
+}
+`;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+export { mulberry32 };
+
+// 이어 붙여도 경계가 보이지 않는 노이즈 (256×256, 채널마다 다른 무늬)
+export function makeNoiseTexture(renderer, seed = 7) {
+  const N = 256;
+  const data = new Uint8Array(N * N * 4);
+  const octaves = [
+    { cells: 4, amp: 0.5 },
+    { cells: 8, amp: 0.25 },
+    { cells: 16, amp: 0.15 },
+    { cells: 32, amp: 0.1 },
+  ];
+  for (let ch = 0; ch < 4; ch++) {
+    const rnd = mulberry32(seed * 131 + ch * 977);
+    const lattices = octaves.map((o) => {
+      const g = new Float32Array(o.cells * o.cells);
+      for (let i = 0; i < g.length; i++) g[i] = rnd();
+      return g;
+    });
+    for (let y = 0; y < N; y++) {
+      for (let x = 0; x < N; x++) {
+        let v = 0;
+        for (let o = 0; o < octaves.length; o++) {
+          const c = octaves[o].cells;
+          const fx = (x / N) * c;
+          const fy = (y / N) * c;
+          const x0 = Math.floor(fx);
+          const y0 = Math.floor(fy);
+          let tx = fx - x0;
+          let ty = fy - y0;
+          tx = tx * tx * (3 - 2 * tx);
+          ty = ty * ty * (3 - 2 * ty);
+          const x1 = (x0 + 1) % c;
+          const y1 = (y0 + 1) % c;
+          const g = lattices[o];
+          const a = g[y0 * c + x0] + (g[y0 * c + x1] - g[y0 * c + x0]) * tx;
+          const b = g[y1 * c + x0] + (g[y1 * c + x1] - g[y1 * c + x0]) * tx;
+          v += (a + (b - a) * ty) * octaves[o].amp;
+        }
+        data[(y * N + x) * 4 + ch] = Math.max(0, Math.min(255, Math.round(v * 255)));
+      }
+    }
+  }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 칸마다 고정된 난수를 뽑는 용도 (창문 불빛 등)
+export function makeRandomTexture(seed = 3) {
+  const N = 64;
+  const rnd = mulberry32(seed);
+  const data = new Uint8Array(N * N * 4);
+  for (let i = 0; i < data.length; i++) data[i] = Math.floor(rnd() * 256);
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.minFilter = tex.magFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 부드러운 원형 점 (가로등 빛무리, 차 아래 그림자)
+export function makeSoftDotTexture(inner = 0.0, power = 2.0) {
+  const N = 64;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(N, N);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const dx = (x + 0.5) / N - 0.5;
+      const dy = (y + 0.5) / N - 0.5;
+      const r = Math.min(1, Math.sqrt(dx * dx + dy * dy) * 2);
+      const a = Math.pow(Math.max(0, 1 - Math.max(0, r - inner) / (1 - inner)), power);
+      const i = (y * N + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = Math.round(a * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}

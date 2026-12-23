@@ -1,0 +1,14 @@
+{
+  "_comment": "M1 시험 도로. 300m 구간을 이어 붙여 끝없이 달린다.",
+  "loopLengthM": 300,
+  "lanes": 4,
+  "laneWidthM": 3.5,
+  "sidewalkWidthM": 5.0,
+  "wallMarginM": 0.3,
+  "lampSpacingM": 30,
+  "lampHeightM": 8.0,
+  "viewDistanceM": 620,
+  "fogDensity": 0.0034,
+  "sunDirection": [0.055, 0.075, -1.0],
+  "seed": 20261223
+}

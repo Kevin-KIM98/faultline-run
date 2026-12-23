@@ -1,0 +1,44 @@
+{
+  "_comment": "차·속도 수치. 기획서 5장 기준. 숫자만 바꾸면 조작감이 바뀐다.",
+  "size": { "lengthM": 4.6, "widthM": 2.0, "heightM": 1.16 },
+  "speed": {
+    "zeroToHundredSec": 3.0,
+    "topSpeedKmh": 290,
+    "accelCurveExponent": 2.2,
+    "overspeedDecelMs2": 7.0
+  },
+  "brake": {
+    "decelMs2": 26.0,
+    "minSpeedKmh": 40
+  },
+  "steering": {
+    "inputRiseRate": 9.0,
+    "inputFallRate": 12.0,
+    "maxLateralSpeedLowMs": 7.0,
+    "maxLateralSpeedHighMs": 12.5,
+    "grip": 9.0,
+    "visualYawGain": 2.4,
+    "bodyRollDeg": 3.5
+  },
+  "drift": {
+    "minSpeedKmh": 80,
+    "minSteerInput": 0.2,
+    "decelMs2": 7.0,
+    "grip": 2.6,
+    "lateralSpeedMult": 1.3,
+    "slipAngleDeg": 27,
+    "slipInRate": 5.0,
+    "slipOutRate": 3.5
+  },
+  "boost": {
+    "topSpeedKmh": 320,
+    "durationSec": 3.0,
+    "accelMs2": 14.0,
+    "minActivatePct": 30,
+    "driftChargePctPerSec": 10,
+    "nearMissChargePct": 15,
+    "m1StartPct": 100,
+    "m1PassiveChargePctPerSec": 4
+  },
+  "gearUpperKmh": [55, 100, 145, 190, 235, 275]
+}

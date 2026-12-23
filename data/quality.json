@@ -1,0 +1,30 @@
+{
+  "_comment": "화질 단계. 기획서 10장 기준. M1은 높음/낮음 두 단계.",
+  "default": { "desktop": "high", "mobile": "low" },
+  "levels": {
+    "high": {
+      "label": "높음",
+      "pixelRatioMax": 2.0,
+      "msaaSamples": 4,
+      "reflection": "realtime",
+      "reflectionScale": 0.5,
+      "motionBlur": true,
+      "motionBlurSamples": 12,
+      "bloom": true,
+      "speedLines": false,
+      "sprayMax": 4000
+    },
+    "low": {
+      "label": "낮음",
+      "pixelRatioMax": 1.5,
+      "msaaSamples": 0,
+      "reflection": "env",
+      "reflectionScale": 0,
+      "motionBlur": false,
+      "motionBlurSamples": 0,
+      "bloom": false,
+      "speedLines": true,
+      "sprayMax": 600
+    }
+  }
+}
