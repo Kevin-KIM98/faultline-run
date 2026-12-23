@@ -229,7 +229,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   const cut = new THREE.Group();
   const strata = [
     [0.9, -0.45, propMaterial(shared, 0x9a9184, 0.1, { grain: 6 })],
-    [6, -3.9, propMaterial(shared, 0x5e4836, 0.0, { grain: 12 })],
+    [6, -3.9, propMaterial(shared, 0x5c5243, 0.0, { grain: 12 })],
     [27, -20.4, propMaterial(shared, 0x241a14, 0.0, { grain: 30 })],
   ];
   for (const [h, y, m] of strata) {
@@ -247,7 +247,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   for (let i = 0; i < 11; i++) slabs.push(chunk(rnd, 2.2 + rnd() * 1.6, 0.5, 1.4 + rnd()).rotateX(rnd() * 0.5).translate((i - 5) * 2.3 + rnd(), -0.4 - rnd() * 0.3, -0.4 - rnd() * 0.5));
   const rods = [];
   for (let i = 0; i < 26; i++) rods.push(new THREE.CylinderGeometry(0.035, 0.035, 1.4 + rnd(), 5).rotateX(Math.PI / 2 + (rnd() - 0.3) * 0.9).translate((rnd() - 0.5) * 26, -0.7 - rnd() * 0.6, -0.9));
-  cut.add(new THREE.Mesh(mergeGeometries(jut), propMaterial(shared, 0x6b5340, 0.0, { grain: 6 })));
+  cut.add(new THREE.Mesh(mergeGeometries(jut), propMaterial(shared, 0x6a5e4d, 0.0, { grain: 6 })));
   cut.add(new THREE.Mesh(mergeGeometries(slabs), propMaterial(shared, 0x8d857a, 0.05, { grain: 3 })));
   cut.add(new THREE.Mesh(mergeGeometries(rods), propMaterial(shared, 0x4a2a1a, 0.1)));
   for (let i = 0; i < 9; i++) {

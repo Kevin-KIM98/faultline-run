@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { SKY_GLSL, FOG_GLSL, BEND_GLSL } from './shared.js';
 import { rangeUniforms } from './materials.js';
+import { mergeGeometries } from './mergeGeo.js';
 
 const VERT = /* glsl */ `
 varying vec3 vWorld;
@@ -33,6 +34,9 @@ uniform float uFaceX;   // 길가 건물 벽까지의 거리
 uniform float uLoop;
 uniform float uTunnelStart;
 uniform vec2 uCracked; // 노면이 갈라진 거리 범위
+uniform vec4 uCross;   // 사거리 두 곳 (구간 안 거리)
+uniform float uCityEnd;
+uniform sampler2D uSlab;
 varying vec3 vWorld;
 varying vec3 vPos;
 ${SKY_GLSL}
@@ -53,17 +57,17 @@ vec3 canyonReflection(vec3 wp, vec3 R, float rough) {
   vec2 f = fract(cell);
   vec4 r = texture2D(uRand, (floor(cell) + vec2(side * 9.0, 0.0) + 0.5) / 64.0);
   float win = step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.75) * step(4.6, hit.y);
-  vec3 base = vec3(0.17, 0.135, 0.10);
-  vec3 sharp = base * (1.0 - 0.7 * win) + vec3(1.0, 0.66, 0.30) * 1.7 * win * step(0.80, r.r);
-  sharp += vec3(1.0, 0.55, 0.45) * 0.45 * step(hit.y, 3.7);
-  vec3 soft = base + vec3(1.0, 0.66, 0.30) * 0.10 + vec3(1.0, 0.55, 0.45) * 0.35 * step(hit.y, 6.0);
+  vec3 base = side > 0.0 ? vec3(0.40, 0.33, 0.23) : vec3(0.17, 0.145, 0.11); // 햇빛 드는 쪽과 그늘진 쪽
+  vec3 sharp = base * (1.0 - 0.8 * win) + vec3(1.0, 0.70, 0.36) * 0.9 * win * step(0.93, r.r);
+  sharp *= hit.y < 4.0 ? 0.55 : 1.0;
+  vec3 soft = base * 0.75;
   return mix(sky, mix(sharp, soft, rough), blocked);
 }
 vec3 lampStreak(vec3 wp, vec3 R, float side, float kOff) {
   float k = floor((wp.z - uLampPhase) / uLampSpacing) + kOff;
   vec3 L = vec3(side * uLampX, uLampH, k * uLampSpacing + uLampPhase);
   vec3 d = normalize(L - wp);
-  return uLampColor * pow(max(dot(R, d), 0.0), 260.0) * 3.0;
+  return uLampColor * pow(max(dot(R, d), 0.0), 420.0) * 1.6;
 }
 #endif
 
@@ -82,50 +86,82 @@ void main() {
   vec4 nDet = texture2D(uNoise, wp.xz / 3.0);
   vec4 nFine = texture2D(uNoise, wp.xz / 0.75);
 
-  // 물웅덩이: 큰 얼룩 + 길가 배수로
-  float puddle = smoothstep(0.47, 0.58, nBig.r * 0.62 + nMid.g * 0.38);
-  puddle = max(puddle, smoothstep(uRoadHalf - 1.3, uRoadHalf - 0.3, ax) * 0.85);
+  float along = uBend.z - wp.z;
+  float zl = mod(-wp.z, uLoop);
+  float inCity = step(along, uCityEnd);
+  // 사거리: 옆길은 도심에서만 보인다
+  float cross_ = inCity * max(step(uCross.x, zl) * step(zl, uCross.y), step(uCross.z, zl) * step(zl, uCross.w));
+  if (ax > uRoadHalf + 0.01 && cross_ < 0.5) discard;
 
-  // 아스팔트
-  vec3 albedo = vec3(0.050, 0.052, 0.058) * (0.65 + 0.7 * nFine.r) * (0.8 + 0.4 * nMid.b);
+  // 물웅덩이: 큰 얼룩 + 길가 배수로 + 바퀴가 지나간 자리
+  float puddle = smoothstep(0.45, 0.57, nBig.r * 0.62 + nMid.g * 0.38);
+  puddle = max(puddle, smoothstep(uRoadHalf - 1.3, uRoadHalf - 0.3, ax) * 0.85 * (1.0 - cross_));
+  float lanePos = abs(abs(fract(wp.x / uLaneW) - 0.5) * uLaneW - 0.8);
+  float rut = smoothstep(0.55, 0.15, lanePos) * (0.35 + 0.4 * nMid.r);
+  float film = max(puddle, rut * 0.7);
+
+  // 아스팔트: 굵은 자갈결, 네모난 보수 자국, 맨홀
+  vec3 albedo = vec3(0.044, 0.043, 0.041) * (0.55 + 0.9 * nFine.r) * (0.75 + 0.5 * nMid.b);
+  vec2 pc = vec2(wp.x / uLaneW, zl / 12.0);
+  vec4 pr = texture2D(uRand, (floor(pc) + vec2(3.0, 0.0) + 0.5) / 64.0);
+  vec2 pf = abs(fract(pc) - 0.5) * vec2(uLaneW, 12.0);
+  vec2 ps = vec2(0.7 + 0.9 * pr.g, 1.5 + 4.0 * pr.b);
+  float pd = max(pf.x - ps.x, pf.y - ps.y);
+  float patchOn = step(0.72, pr.r) * step(ax, uRoadHalf);
+  albedo *= mix(1.0, 0.62, patchOn * smoothstep(0.03, -0.03, pd));
+  albedo *= 1.0 - 0.6 * patchOn * smoothstep(0.09, 0.03, abs(pd));
+  vec2 mc = vec2(fract(pc.x) - 0.5, fract(zl / 30.0) - 0.5) * vec2(uLaneW, 30.0);
+  float mr = length(mc);
+  float lid = step(0.70, texture2D(uRand, (vec2(floor(pc.x) + 20.0, floor(zl / 30.0)) + 0.5) / 64.0).g) * step(ax, uRoadHalf) * smoothstep(0.42, 0.40, mr);
+  albedo = mix(albedo, vec3(0.060, 0.056, 0.050) * (0.6 + 0.6 * step(0.5, fract(mr * 9.0))), lid);
   albedo *= mix(1.0, 0.5, puddle);
 
   // 차선
   float aaX = fwidth(wp.x);
   float lx = abs(fract(wp.x / uLaneW + 0.5) - 0.5) * uLaneW;
   float divider = (1.0 - smoothstep(0.075 - aaX, 0.075 + aaX, lx)) * clamp(0.075 / aaX, 0.0, 1.0);
-  divider *= step(ax, uRoadHalf - uLaneW * 0.5) * step(uLaneW * 0.5, ax);
+  divider *= step(ax, uRoadHalf - uLaneW * 0.5) * step(uLaneW * 0.5, ax) * (1.0 - cross_);
   float zr = fract(-wp.z / 15.0);
   float aaZ = fwidth(wp.z) / 15.0;
   float dash = smoothstep(0.0, aaZ, zr) * (1.0 - smoothstep(0.4 - aaZ, 0.4 + aaZ, zr));
   dash = mix(dash, 0.4, clamp(aaZ * 2.5, 0.0, 1.0));
   float ex = abs(ax - (uRoadHalf - 0.3));
-  float edge = (1.0 - smoothstep(0.075 - aaX, 0.075 + aaX, ex)) * clamp(0.075 / aaX, 0.0, 1.0);
-  float paint = max(divider * dash, edge) * (0.55 + 0.45 * nDet.b);
+  float edge = (1.0 - smoothstep(0.075 - aaX, 0.075 + aaX, ex)) * clamp(0.075 / aaX, 0.0, 1.0) * (1.0 - cross_);
+  // 횡단보도와 정지선
+  float az = fwidth(wp.z);
+  float zebra = smoothstep(0.30 - aaX, 0.30 + aaX, abs(fract(wp.x / 1.2) - 0.5) * 1.2);
+  vec2 cd = abs(vec2(zl) - vec2(uCross.x, uCross.z) + 2.6);
+  vec2 ce = abs(vec2(zl) - vec2(uCross.y, uCross.w) - 2.6);
+  float band = min(min(cd.x, cd.y), min(ce.x, ce.y));
+  float walkway = smoothstep(1.5 + az, 1.5 - az, band) * inCity * step(ax, uRoadHalf - 0.35);
+  float stopLine = smoothstep(0.2 + az, 0.2 - az, min(abs(zl - uCross.x + 5.2), abs(zl - uCross.z + 5.2))) * inCity * step(ax, uRoadHalf - 0.35);
+  float worn = smoothstep(0.30, 0.52, nDet.b * 0.6 + nMid.r * 0.4);
+  float paint = max(max(divider * dash, edge) * (1.0 - walkway), max(walkway * zebra, stopLine)) * (0.35 + 0.65 * worn);
   albedo = mix(albedo, vec3(0.50, 0.50, 0.46) * mix(1.0, 0.55, puddle), paint);
   // 가운데는 노란 두 줄
   float cl = abs(ax - 0.17);
-  float yellow = (1.0 - smoothstep(0.06 - aaX, 0.06 + aaX, cl)) * clamp(0.06 / aaX, 0.0, 1.0) * (0.6 + 0.4 * nDet.b);
+  float yellow = (1.0 - smoothstep(0.06 - aaX, 0.06 + aaX, cl)) * clamp(0.06 / aaX, 0.0, 1.0) * (0.45 + 0.55 * worn) * (1.0 - walkway) * (1.0 - cross_);
   albedo = mix(albedo, vec3(0.62, 0.36, 0.03) * mix(1.0, 0.6, puddle), yellow);
-  // 갈라진 노면 (무늬만. 진짜 장애물인 균열은 붉게 빛난다)
-  float along = uBend.z - wp.z;
+  // 조각나 어긋난 도로판 (무늬만. 진짜 장애물인 균열은 붉게 빛난다)
   float broken = smoothstep(uCracked.x, uCracked.x + 60.0, along) * (1.0 - smoothstep(uCracked.y - 60.0, uCracked.y - 20.0, along));
-  float crack = 0.0;
-  if (broken > 0.0) {
-    vec2 warp = (nDet.rg - 0.5) * 0.05;
-    float r1 = abs(texture2D(uNoise, wp.xz / 25.0 + warp).g - 0.5);
-    float r2 = abs(texture2D(uNoise, wp.xz / 15.0 + warp * 1.6 + 0.4).b - 0.5);
-    float wide = 0.006 + 0.004 * nMid.r + dist * 0.00015;
-    crack = broken * max(1.0 - smoothstep(wide * 0.5, wide * 1.4, r1), 0.8 * (1.0 - smoothstep(wide * 0.4, wide, r2))) * clamp(1.0 - dist / 90.0, 0.0, 1.0);
-    albedo *= 1.0 - 0.8 * crack;
-  }
+  vec4 slab = texture2D(uSlab, wp.xz / 25.0);
+  // 붕괴 구간 밖에서는 군데군데 잔금만
+  float hair = smoothstep(0.55, 0.70, nBig.b) * inCity * 0.55;
+  float reach = clamp(1.25 - dist / 85.0, 0.0, 1.0);
+  float width_ = mix(0.05, 0.05 + 0.13 * nMid.r, broken) + dist * 0.0012;
+  float crack = smoothstep(width_, width_ * 0.35, slab.r) * max(broken, hair) * reach;
+  float tone = broken * reach;
+  albedo *= 1.0 + tone * (slab.g - 0.5) * 0.9;
+  albedo *= 1.0 - 0.88 * crack;
+  albedo += vec3(0.05, 0.045, 0.036) * tone * smoothstep(width_ + 0.09, width_, slab.r) * (1.0 - crack); // 깨진 모서리
 
   // 표면 기울기: 웅덩이는 거의 평평, 아스팔트는 거칠다
   vec2 slope = (nDet.rg - 0.5) * mix(0.085, 0.010, puddle) + (nFine.gb - 0.5) * mix(0.07, 0.0, puddle);
+  slope += (slab.ba - 0.5) * 0.075 * tone; // 판마다 기울기가 달라 비치는 것이 어긋난다
   vec3 N = normalize(vec3(slope.x, 1.0, slope.y));
   float NdV = max(dot(N, -V), 0.0);
-  float F0 = mix(0.05, 0.10, puddle);
-  float F = F0 + (1.0 - F0) * pow(1.0 - NdV, 5.0);
+  float F0 = mix(0.05, 0.13, film);
+  float F = F0 + (1.0 - F0) * pow(1.0 - NdV, mix(4.6, 3.3, film));
 
   vec3 refl;
   #ifdef REALTIME_REFL
@@ -151,24 +187,28 @@ void main() {
   #endif
 
   // 빛: 낮은 해 + 하늘빛 + 가로등 아래 빛 웅덩이 + 차 전조등·후미등
-  vec3 light = mix(vec3(0.50, 0.44, 0.52) + uSunColor * max(dot(N, uSunDir), 0.0), vec3(0.62, 0.42, 0.24), inTunnel);
+  vec3 light = mix(vec3(0.52, 0.48, 0.42) + uSunColor * max(dot(N, uSunDir), 0.0), vec3(0.62, 0.42, 0.24), inTunnel);
   float lk = floor((wp.z - uLampPhase) / uLampSpacing + 0.5);
   float dz = wp.z - (lk * uLampSpacing + uLampPhase);
   float dxl = ax - uLampX;
-  light += uLampColor * exp(-(dz * dz + dxl * dxl) / 34.0) * 2.2 * (1.0 - inTunnel);
+  light += uLampColor * exp(-(dz * dz + dxl * dxl) / 20.0) * 0.5 * (1.0 - inTunnel);
   float hx = wp.x - uCar.x;
   float hz = uCar.z - wp.z;
   light += vec3(1.0, 0.93, 0.80) * exp(-(hx * hx / 7.0 + (hz - 10.0) * (hz - 10.0) / 60.0)) * 2.6;
-  light += vec3(1.0, 0.10, 0.06) * exp(-(hx * hx / 1.6 + (hz + 3.3) * (hz + 3.3) / 1.4)) * (1.0 + 2.5 * uCar.y);
+  light += vec3(1.0, 0.10, 0.06) * exp(-(hx * hx / 1.6 + (hz + 3.0) * (hz + 3.0) / 0.9)) * (0.5 + 2.0 * uCar.y);
+  // 젖은 노면에 길게 비치는 후미등
+  float tw = (abs(hx) - 0.60 + slope.x * 5.0) / 0.17;
+  float tail = exp(-tw * tw) * smoothstep(-2.3, -3.0, hz) * exp(min(hz + 3.0, 0.0) / 1.3) * (0.55 + 0.9 * nDet.g);
 
-  float reflW = clamp(F * mix(0.62, 1.0, puddle), 0.0, 1.0) * (1.0 - 0.85 * crack);
+  float reflW = clamp(F * mix(0.70, 1.0, film), 0.0, 0.92) * (1.0 - 0.85 * crack) * (1.0 - 0.45 * paint);
   vec3 col = albedo * light * (1.0 - reflW) + refl * reflW;
+  col += vec3(0.90, 0.045, 0.02) * tail * (0.22 + 0.60 * uCar.y) * (0.5 + 0.5 * film);
   col = applyFog(col, V, dist);
   gl_FragColor = vec4(col, 1.0);
 }
 `;
 
-export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges, crackedM }) {
+export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges, crackedM, slabTex }) {
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
 
   const reflRT = new THREE.WebGLRenderTarget(4, 4, {
@@ -193,14 +233,17 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
       uSunColor: shared.uSunColor,
       ...rangeUniforms(shared, { hide: ranges.gap }),
       uTunnelStart: { value: ranges.tunnelStart },
+      uSlab: { value: slabTex },
+      uCross: { value: new THREE.Vector4(...track.crossingsM.flat()) },
+      uCityEnd: { value: ranges.cityEnd },
       uCracked: { value: new THREE.Vector2(...crackedM) },
       uRoadHalf: { value: roadHalf },
       uLaneW: { value: track.laneWidthM },
       uLampSpacing: { value: track.lampSpacingM },
       uLampPhase: { value: -track.lampSpacingM / 2 },
-      uLampX: { value: roadHalf - 1.2 },
+      uLampX: { value: roadHalf + 0.9 },
       uLampH: { value: track.lampHeightM },
-      uLampColor: { value: new THREE.Color(1.0, 0.62, 0.3) },
+      uLampColor: { value: new THREE.Color(1.0, 0.86, 0.62) },
       uCar: { value: new THREE.Vector3() },
       uRand: { value: randTex },
       uFaceX: { value: roadHalf + track.sidewalkWidthM },
@@ -212,6 +255,15 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
   geo.rotateX(-Math.PI / 2);
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
+  // 사거리 옆길: 같은 재질의 판을 구간마다 양옆에 깐다 (도로 본체와 달리 제자리에 있다)
+  const side = [];
+  for (const c of [1, 0, -1, -2]) {
+    for (const [a, b] of track.crossingsM) {
+      for (const s of [-1, 1]) side.push(new THREE.PlaneGeometry(70, b - a, 1, 2).rotateX(-Math.PI / 2).translate(s * (roadHalf + 35), 0, -(a + b) / 2 + c * track.loopLengthM));
+    }
+  }
+  const sideMesh = new THREE.Mesh(mergeGeometries(side), material);
+  sideMesh.frustumCulled = false;
 
   const tmpPos = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();
@@ -220,6 +272,7 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
 
   return {
     mesh,
+    sideMesh,
     material,
     reflRT,
     get realtime() {
@@ -258,13 +311,13 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
 
       const was = hidden.map((o) => o.visible);
       hidden.forEach((o) => (o.visible = false));
-      mesh.visible = false;
+      mesh.visible = sideMesh.visible = false;
       const prev = renderer.getRenderTarget();
       renderer.setRenderTarget(reflRT);
       renderer.clear();
       renderer.render(scene, reflCam);
       renderer.setRenderTarget(prev);
-      mesh.visible = true;
+      mesh.visible = sideMesh.visible = true;
       hidden.forEach((o, i) => (o.visible = was[i]));
     },
   };

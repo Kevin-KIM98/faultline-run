@@ -19,7 +19,7 @@ import { createHud } from './hud.js';
 import { createMinimap } from './minimap.js';
 import { createEngine } from './engine.js';
 import { createAudio } from './audio.js';
-import { makeNoiseTexture, makeRandomTexture } from './shared.js';
+import { makeNoiseTexture, makeRandomTexture, makeSlabTexture } from './shared.js';
 
 const STEP = 1 / 120; // 물리 계산 간격 (화면 주사율과 무관하게 같은 조작감)
 const STORE_KEY = 'faultline.quality';
@@ -80,16 +80,17 @@ async function boot() {
     uSunColor: { value: new THREE.Color(2.6, 1.55, 0.7) },
     uBend: { value: new THREE.Vector4(0, 0, 0, 0) }, // (휨 세기, 차 z, 되감기 기준 거리, -)
   };
-  scene.fog = new THREE.FogExp2(new THREE.Color(1.3, 0.78, 0.36), track.fogDensity);
+  scene.fog = new THREE.FogExp2(new THREE.Color(1.02, 0.76, 0.43), track.fogDensity);
   const ranges = { gap: [course.jump.lip, course.jump.gapEnd], cityEnd: courseCfg.sections[4].startM, tunnelStart: courseCfg.sections[5].startM };
 
   const noiseTex = makeNoiseTexture(renderer);
   const randTex = makeRandomTexture();
   shared.uNoise = { value: noiseTex };
   const post = createPost(renderer, scene, camera);
-  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges });
-  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM: [courseCfg.sections[1].startM, course.jump.lip] });
-  scene.add(road.mesh);
+  const crackedM = [courseCfg.sections[1].startM, course.jump.lip];
+  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM });
+  const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM, slabTex: makeSlabTexture(renderer) });
+  scene.add(road.mesh, road.sideMesh);
   const view = createCourseView({ scene, shared, track, game, billowCount: vfxCfg.wall.billows });
   const ruins = planRuins(vfxCfg.ruins, world.front, track.loopLengthM, ranges.cityEnd);
   const leanOf = (k, i) => {
@@ -134,7 +135,6 @@ async function boot() {
     post.setSize(w, h, pr);
     if (q.reflection === 'realtime') road.resize(w * pr * q.reflectionScale, h * pr * q.reflectionScale);
     spray.setViewportHeight(h * pr);
-    world.setViewportHeight(h * pr);
     return { w, h, pr };
   }
   function applyQuality(name) {

@@ -92,8 +92,8 @@ const FinalShader = {
       // 톤 매핑 → 황금빛 색보정
       col = aces(col * uExposure);
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col = mix(vec3(luma), col, 1.12);                               // 채도
-      col *= mix(vec3(0.96, 0.99, 1.08), vec3(1.10, 1.0, 0.80), smoothstep(0.05, 0.75, luma)); // 어두운 곳은 살짝 푸르게, 밝은 곳은 금빛
+      col = mix(vec3(luma), col, 0.96);                               // 채도
+      col *= mix(vec3(0.97, 0.99, 1.05), vec3(1.05, 1.0, 0.88), smoothstep(0.05, 0.75, luma)); // 어두운 곳은 살짝 푸르게, 밝은 곳은 금빛
       col = mix(col, col * col * (3.0 - 2.0 * col), 0.35);            // 대비
       col += vec3(0.020, 0.012, 0.0) * (1.0 - luma);                  // 그림자에 온기
 

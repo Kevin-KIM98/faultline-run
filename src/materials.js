@@ -29,6 +29,8 @@ const PROP_FRAG = /* glsl */ `
 uniform vec3 uColor;
 uniform vec3 uSunColor;
 uniform float uGloss;
+uniform vec4 uCross;
+uniform float uCityEnd;
 uniform sampler2D uNoise;
 varying vec3 vWorld;
 varying vec3 vPos;
@@ -39,11 +41,15 @@ ${FOG_GLSL}
 ${BEND_GLSL}
 void main() {
   if (courseHidden(vWorld.z)) discard;
+  #ifdef CROSSINGS
+    float zl = mod(-vWorld.z, 300.0);
+    if (uBend.z - vWorld.z < uCityEnd && ((zl > uCross.x && zl < uCross.y) || (zl > uCross.z && zl < uCross.w))) discard;
+  #endif
   vec3 N = normalize(vN);
   vec3 toP = vPos - cameraPosition;
   float dist = length(toP);
   vec3 V = toP / dist;
-  vec3 light = mix(vec3(0.40, 0.36, 0.34), vec3(0.74, 0.65, 0.55), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) + uSunColor * max(dot(N, uSunDir), 0.0);
+  vec3 light = mix(vec3(0.38, 0.35, 0.30), vec3(0.74, 0.68, 0.57), clamp(N.y * 0.5 + 0.5, 0.0, 1.0)) + uSunColor * max(dot(N, uSunDir), 0.0);
   vec3 base = uColor * vTint;
   #ifdef GRAIN
     // 바위·콘크리트: 옆면은 가로로 쌓인 결, 윗면은 얼룩
@@ -128,7 +134,7 @@ export function propMaterial(shared, color, gloss = 0, options = {}) {
   return new THREE.ShaderMaterial({
     vertexShader: PROP_VERT,
     fragmentShader: PROP_FRAG,
-    defines: options.grain ? { GRAIN: options.grain.toFixed(1), GRAIN_AMOUNT: (options.grainAmount ?? 1).toFixed(2) } : {}, // 무늬 한 번이 되풀이되는 길이(m), 300의 약수
+    defines: { ...(options.crossings ? { CROSSINGS: 1 } : {}), ...(options.grain ? { GRAIN: options.grain.toFixed(1), GRAIN_AMOUNT: (options.grainAmount ?? 1).toFixed(2) } : {}) }, // 무늬 한 번이 되풀이되는 길이(m), 300의 약수
     side: options.side ?? THREE.FrontSide,
     polygonOffset: !!options.offset,
     polygonOffsetFactor: -2,
@@ -141,6 +147,8 @@ export function propMaterial(shared, color, gloss = 0, options = {}) {
       uNoise: shared.uNoise,
       uColor: { value: new THREE.Color(color) },
       uGloss: { value: gloss },
+      uCross: { value: new THREE.Vector4(...(options.crossings || []).flat()) },
+      uCityEnd: { value: options.cityEnd ?? FAR },
     },
   });
 }

@@ -8,14 +8,14 @@ uniform vec3 uSunDir;
 vec3 skyColor(vec3 d) {
   float h = max(d.y, 0.0);
   float t = pow(h, 0.5);
-  vec3 horizon = vec3(1.04, 0.66, 0.30);
-  vec3 mid = vec3(0.62, 0.46, 0.34);
-  vec3 zenith = vec3(0.17, 0.23, 0.33);
+  vec3 horizon = vec3(0.98, 0.76, 0.43);
+  vec3 mid = vec3(0.64, 0.55, 0.40);
+  vec3 zenith = vec3(0.27, 0.32, 0.36);
   vec3 c = mix(horizon, mid, smoothstep(0.0, 0.42, t));
   c = mix(c, zenith, smoothstep(0.32, 1.0, t));
   float sd = max(dot(d, uSunDir), 0.0);
-  c += vec3(1.0, 0.50, 0.16) * pow(sd, 5.0) * 0.40;
-  c += vec3(1.0, 0.70, 0.34) * pow(sd, 48.0) * 0.9;
+  c += vec3(1.0, 0.62, 0.26) * pow(sd, 5.0) * 0.30;
+  c += vec3(1.0, 0.76, 0.42) * pow(sd, 48.0) * 0.7;
   c += vec3(1.0, 0.86, 0.62) * smoothstep(0.99925, 0.99975, sd) * 12.0;
   c = mix(c, vec3(0.10, 0.07, 0.06), smoothstep(0.0, -0.12, d.y));
   return c;
@@ -46,7 +46,7 @@ uniform float uFogDensity;
 vec3 applyFog(vec3 col, vec3 viewDir, float dist) {
   float f = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
   vec3 fogDir = normalize(vec3(viewDir.x, 0.035, viewDir.z));
-  return mix(col, min(skyColor(fogDir), vec3(1.25, 0.72, 0.34)), f);
+  return mix(col, min(skyColor(fogDir), vec3(1.02, 0.76, 0.43)), f);
 }
 `;
 
@@ -97,6 +97,53 @@ export function makeNoiseTexture(renderer, seed = 7) {
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 조각난 도로판 무늬 (이어 붙여도 경계가 없다): R = 가장 가까운 금까지의 거리, G = 판마다 다른 밝기, B·A = 판의 기울기
+export function makeSlabTexture(renderer, seed = 11) {
+  const N = 256;
+  const G = 7; // 한 변의 판 수
+  const rnd = mulberry32(seed);
+  const cells = Array.from({ length: G * G }, () => [rnd(), rnd(), rnd(), rnd(), rnd()]);
+  const data = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      // 금이 자로 그은 듯 곧지 않게 좌표를 살짝 비튼다
+      const wob = (k) => Math.sin(((x * k + y) / N) * Math.PI * 2 * 3) * 0.035 + Math.sin(((y * k - x) / N) * Math.PI * 2 * 8) * 0.018;
+      const px = (x / N) * G + wob(1);
+      const py = (y / N) * G + wob(2);
+      let near = [9, null, 0, 0];
+      const found = [];
+      for (let j = -1; j <= 1; j++) {
+        for (let i = -1; i <= 1; i++) {
+          const cx = Math.floor(px) + i;
+          const cy = Math.floor(py) + j;
+          const c = cells[(((cy % G) + G) % G) * G + (((cx % G) + G) % G)];
+          const dx = cx + c[0] - px;
+          const dy = cy + c[1] - py;
+          const d = dx * dx + dy * dy;
+          found.push([d, c, dx, dy]);
+          if (d < near[0]) near = [d, c, dx, dy];
+        }
+      }
+      let edge = 9;
+      for (const f of found) {
+        if (f[1] === near[1]) continue;
+        const ex = f[2] - near[2];
+        const ey = f[3] - near[3];
+        edge = Math.min(edge, ((f[2] + near[2]) * ex + (f[3] + near[3]) * ey) / 2 / Math.hypot(ex, ey));
+      }
+      data.set([Math.min(255, Math.max(0, edge) * 640), near[1][2] * 255, near[1][3] * 255, near[1][4] * 255], (y * N + x) * 4);
+    }
+  }
+  const tex = new THREE.DataTexture(data, N, N, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
