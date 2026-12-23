@@ -185,15 +185,35 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
 
   // 차·유리 반사에 쓰는 환경 반사: 하늘을 한 번만 구워 둔다
   const envScene = new THREE.Scene();
+  const rndEnv = mulberry32(5);
   const envMat = skyMat.clone();
   envMat.uniforms.uSunDir = shared.uSunDir;
   envMat.uniforms.uNoise = { value: noiseTex };
   envMat.defines = { ENV_BAKE: 1 };
   envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), envMat));
+  // 양옆 건물과 젖은 노면: 차 옆면에 거리가 비친다 (밝은 띠 = 창문 줄)
+  const envParts = [];
+  const envBox = (w, h, d, x, y, z, r, g, b) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: new THREE.Color(r, g, b) }));
+    m.position.set(x, y, z);
+    envScene.add(m);
+    envParts.push(m);
+  };
+  envBox(180, 0.5, 180, 0, -2, 0, 0.05, 0.045, 0.045);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      const h = 9 + rndEnv() * 16;
+      const z = -48 + i * 16;
+      envBox(6, h, 14.5, s * 21, h / 2 - 2, z, 0.17, 0.12, 0.09);
+      for (let k = 0; k < 3; k++) envBox(0.2, 0.7, 12, s * 17.9, 3 + k * 3.4, z, 0.75, 0.5, 0.26);
+      envBox(0.2, 1.6, 12, s * 17.8, -0.4, z, 0.95, 0.62, 0.36);
+    }
+  }
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envTex = pmrem.fromScene(envScene, 0, 1, 500).texture;
   pmrem.dispose();
   envMat.dispose();
+  for (const m of envParts) (m.geometry.dispose(), m.material.dispose());
   scene.environment = envTex;
   scene.environmentIntensity = 0.9;
 

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { propMaterial, emitMaterial } from './materials.js';
 import { mulberry32 } from './rng.js';
+import { createTrafficGeometry } from './trafficModel.js';
 
 const FAR = 1e9;
 
@@ -246,14 +247,13 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   const paintColors = [0x6a7078, 0x7a2a26, 0x2a3c5c, 0xb0aa9e, 0x3a3a3e];
   const carPaint = paintColors.map((c) => propMaterial(shared, c, 0.55));
   const glassMat = propMaterial(shared, 0x0c0e12, 0.9);
+  const trimMat = propMaterial(shared, 0x0b0b0c, 0.15);
+  const trafficGeo = createTrafficGeometry();
   const tailMat = emitMaterial(shared, new THREE.Color(3.0, 0.22, 0.1));
   const darkDecal = propMaterial(shared, 0x020203, 0.0, { offset: true });
   const pillarMat = emitMaterial(shared, new THREE.Color(7.0, 0.3, 0.2));
   const emberMat = emitMaterial(shared, new THREE.Color(2.6, 0.75, 0.12), { offset: true });
   const geo = {
-    body: new THREE.BoxGeometry(1.9, 0.62, 4.4),
-    cabin: new THREE.BoxGeometry(1.62, 0.5, 2.1),
-    tail: new THREE.BoxGeometry(1.7, 0.12, 0.06),
     small: new THREE.DodecahedronGeometry(0.85, 0),
     big: new THREE.BoxGeometry(3, 2.2, 3),
     bigTop: new THREE.BoxGeometry(1.6, 1.1, 1.8),
@@ -270,7 +270,8 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   const builders = {
     traffic(o) {
       const g = new THREE.Group();
-      g.add(mesh(geo.body, carPaint[o.id % carPaint.length], 0, 0.56, 0), mesh(geo.cabin, glassMat, 0, 1.1, 0.25), mesh(geo.tail, tailMat, 0, 0.66, 2.21));
+      const t = trafficGeo[o.id % 3 === 2 ? 1 : 0]; // 셋 중 하나는 승합차
+      g.add(mesh(t.paint, carPaint[o.id % carPaint.length]), mesh(t.glass, glassMat), mesh(t.dark, trimMat), mesh(t.tail, tailMat));
       return { root: g };
     },
     debris_small() {

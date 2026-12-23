@@ -1,6 +1,7 @@
 {
   "_comment": "차·속도 수치. 기획서 5장 기준. 숫자만 바꾸면 조작감이 바뀐다.",
   "size": { "lengthM": 4.6, "widthM": 2.0, "heightM": 1.16 },
+  "look": { "paint": "#ffc21a", "rim": "#b9bcc2", "caliper": "#d8431f" },
   "speed": {
     "zeroToHundredSec": 3.0,
     "topSpeedKmh": 290,
