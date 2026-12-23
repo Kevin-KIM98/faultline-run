@@ -56,7 +56,8 @@ async function open(label, contextOptions, query = '') {
   page.on('response', (r) => {
     if (r.status() >= 400) report.errors.push(`[${label}] http ${r.status()}: ${r.url()}`);
   });
-  await page.goto(base + query);
+  // 느린 점검 환경에서 화면이 흐려지지 않게 해상도를 고정한다 (자동 조절은 따로 확인)
+  await page.goto(base + query + (query.includes('scale=') ? '' : `${query ? '&' : '?'}scale=1`));
   await page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled, null, { timeout: 120000 });
   return { context, page };
 }
@@ -266,11 +267,44 @@ const scenarios = {
     check('PC: Shift로 부스터 발동', s.boosting, `${s.kmh.toFixed(0)}km/h`);
     await page.keyboard.press('KeyQ');
     await frames(page, 2);
-    check('PC: Q로 화질 전환', (await state(page)).quality === 'high');
+    const q1 = (await state(page)).quality;
+    await page.keyboard.press('KeyQ');
+    await frames(page, 2);
+    const q2 = (await state(page)).quality;
+    check('PC: Q로 화질이 낮음 → 높음 → 보통으로 돈다', q1 === 'high' && q2 === 'medium', `${q1}, ${q2}`);
     await page.keyboard.press('KeyR');
     await frames(page, 2);
     s = await state(page);
     check('PC: R로 다시 시작', s.distance < 60 && s.phase === 'running', `${s.distance.toFixed(0)}m`);
+    // 멈춤: P로 멈추면 거리·시간이 그대로이고, 다시 P로 이어진다
+    const still = async () => {
+      const a = await state(page);
+      await page.waitForTimeout(700);
+      const b = await state(page);
+      return a.distance === b.distance && a.time === b.time;
+    };
+    await page.keyboard.press('KeyP');
+    check('PC: P로 멈춤', (await page.isVisible('#pause')) && (await still()) && !(await page.evaluate(() => window.__game.audio.running)));
+    await page.screenshot({ path: join(OUT, 'pc-16-pause.png') });
+    await page.keyboard.press('KeyP');
+    const d1 = (await state(page)).distance;
+    await page.waitForFunction((d) => window.__game.car.distance > d + 1, d1, { timeout: 30000 }).catch(() => {});
+    check('PC: 다시 P로 이어서 달린다', (await page.isHidden('#pause')) && (await state(page)).distance > d1);
+    // 다른 탭으로 넘어간 것처럼 만든다
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { value: true, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+    });
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); // 돌아왔을 때
+    check('PC: 다른 화면으로 넘어가면 저절로 멈추고, 돌아와도 조용히 기다린다', (await page.isVisible('#pause')) && (await still()) && !(await page.evaluate(() => window.__game.audio.running)));
+    await page.click('#btn-restart');
+    await frames(page, 2);
+    s = await state(page);
+    check('PC: 멈춤 화면의 처음부터', (await page.isHidden('#pause')) && s.distance < 60 && s.phase === 'running');
+    // 그래픽 장치를 잃으면 안내한다
+    await page.evaluate(() => document.getElementById('game').dispatchEvent(new Event('webglcontextlost')));
+    check('PC: 그래픽 장치를 잃으면 다시 열기 안내', (await page.isVisible('#pause')) && (await page.textContent('#btn-resume')) === '다시 열기' && (await page.isHidden('#btn-restart')));
     await context.close();
   },
 
@@ -334,7 +368,20 @@ const scenarios = {
     await page.tap('#btn-quality');
     await frames(page, 2);
     check('폰: 화질 버튼으로 높음 전환', (await state(page)).quality === 'high');
+    await page.tap('#btn-pause');
+    check('폰: 멈춤 버튼', await page.isVisible('#pause'));
+    await page.screenshot({ path: join(OUT, 'phone-11-pause.png') });
+    await page.tap('#btn-pause-garage');
+    check('폰: 멈춤 화면에서 차 바꾸기', (await page.isVisible('#start')) && (await page.isHidden('#pause')));
     await context.close();
+    // 해상도 자동 조절: 점검 환경은 아주 느리므로 저절로 낮아지되 하한을 지켜야 한다
+    const slow = await open('폰 자동 해상도', PHONE, '?bot&scale=auto');
+    await slow.page.click('#btn-start');
+    const min = await slow.page.evaluate(async () => (await (await fetch('./data/quality.json')).json()).levels.low.auto.min);
+    await slow.page.waitForFunction(() => window.__game.scale < 1, null, { timeout: 40000 }).catch(() => {});
+    const a = await slow.page.evaluate(() => ({ scale: window.__game.scale, w: document.getElementById('game').width, css: innerWidth }));
+    check('폰: 느리면 해상도가 저절로 낮아진다', a.scale < 1 && a.scale >= min && a.w < a.css * DSF, `${Math.round(a.scale * 100)}%, ${a.w}px`);
+    await slow.context.close();
     // 세로로 들면 돌려 달라는 안내
     const portrait = await open('폰 세로', { ...PHONE, viewport: { width: 390, height: 844 } }, '');
     check('폰 세로: 가로로 돌리라는 안내', await portrait.page.isVisible('#rotate'));

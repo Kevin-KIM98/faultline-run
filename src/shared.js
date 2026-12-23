@@ -45,8 +45,12 @@ export const FOG_GLSL = /* glsl */ `
 uniform float uFogDensity;
 vec3 applyFog(vec3 col, vec3 viewDir, float dist) {
   float f = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-  vec3 fogDir = normalize(vec3(viewDir.x, 0.035, viewDir.z));
-  return mix(col, min(skyColor(fogDir), vec3(1.02, 0.76, 0.43)), f);
+  // skyColor(지평선 바로 위)를 풀어 쓴 것. 높이가 고정이라 해 쪽 밝기만 계산하면 된다 (하늘 색을 바꾸면 함께 바꾼다)
+  float sd = max(dot(normalize(vec3(viewDir.x, 0.035, viewDir.z)), uSunDir), 0.0);
+  float sd2 = sd * sd;
+  float sd4 = sd2 * sd2;
+  vec3 fog = vec3(0.8377, 0.6721, 0.4174) + vec3(0.300, 0.186, 0.078) * sd4 * sd + vec3(0.70, 0.532, 0.294) * pow(sd, 48.0);
+  return mix(col, min(fog, vec3(1.02, 0.76, 0.43)), f);
 }
 `;
 

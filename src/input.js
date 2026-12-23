@@ -10,7 +10,7 @@ const KEY = {
 };
 const BLOCK = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
 
-export function createInput({ onRestart, onQuality, onMute, controls }) {
+export function createInput({ onRestart, onQuality, onMute, onPause, controls }) {
   const keys = new Set();
   const touch = { brake: false, boost: false };
 
@@ -21,6 +21,7 @@ export function createInput({ onRestart, onQuality, onMute, controls }) {
     if (e.code === 'KeyR' && onRestart) onRestart();
     if (e.code === 'KeyQ' && onQuality) onQuality();
     if (e.code === 'KeyM' && onMute) onMute();
+    if ((e.code === 'KeyP' || e.code === 'Escape') && onPause) onPause();
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', () => {

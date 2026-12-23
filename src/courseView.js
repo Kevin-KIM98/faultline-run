@@ -2,6 +2,7 @@
 // 전부 코드로 만든 모양이다.
 import * as THREE from 'three';
 import { propMaterial, emitMaterial } from './materials.js';
+import { hazardMesh } from './hazards.js';
 import { mulberry32 } from './rng.js';
 import { mergeGeometries } from './mergeGeo.js';
 import { chunk, palmGeometry, rubble, smallRubble, signTexture } from './props.js';
@@ -308,14 +309,11 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   const trimMat = propMaterial(shared, 0x0b0b0c, 0.15);
   const trafficGeo = createTrafficGeometry();
   const tailMat = emitMaterial(shared, new THREE.Color(3.0, 0.22, 0.1));
-  const darkDecal = propMaterial(shared, 0x020203, 0.0, { offset: true });
   const pillarMat = emitMaterial(shared, new THREE.Color(7.0, 0.3, 0.2));
-  const emberMat = emitMaterial(shared, new THREE.Color(2.6, 0.75, 0.12), { offset: true });
   const geo = {
     small: [0, 1, 2].map(() => smallRubble(rnd)),
     big: [0, 1, 2].map(() => rubble(rnd)),
     unit: flat(new THREE.PlaneGeometry(1, 1)),
-    line: new THREE.BoxGeometry(0.2, 0.04, 1.5),
     ring: flat(new THREE.RingGeometry(1.2, 1.9, 24)),
     pillar: new THREE.BoxGeometry(0.4, 9, 0.4),
   };
@@ -353,31 +351,8 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
       v.markMat = mat;
       return v;
     },
-    crack(o) {
-      const g = new THREE.Group();
-      const base = mesh(geo.unit, darkDecal, 0, 0.02, 0);
-      base.scale.set(o.halfW * 2, 1, o.halfL * 2);
-      g.add(base);
-      for (let i = 0; i < 4; i++) {
-        const l = mesh(geo.line, emberMat, (rnd() - 0.5) * o.halfW * 1.2, 0.04, -o.halfL + 0.4 + (i * (o.halfL * 2 - 0.8)) / 3);
-        l.rotation.y = (i % 2 ? 1 : -1) * (0.5 + rnd() * 0.4);
-        g.add(l);
-      }
-      return { root: g };
-    },
-    hole(o) {
-      const g = new THREE.Group();
-      const base = mesh(geo.unit, darkDecal, 0, 0.02, 0);
-      base.scale.set(o.halfW * 2, 1, o.halfL * 2);
-      g.add(base);
-      const near = mesh(geo.line, emberMat, 0, 0.04, o.halfL);
-      near.rotation.y = Math.PI / 2;
-      near.scale.set(1.4, 1, (o.halfW * 2) / 1.5);
-      const inner = mesh(geo.line, emberMat, -o.halfW, 0.04, 0);
-      inner.scale.set(1, 1, (o.halfL * 2) / 1.5);
-      g.add(near, inner);
-      return { root: g };
-    },
+    crack: (o) => ({ root: hazardMesh(shared, 'crack', o.halfW, o.halfL, o.id * 0.37) }),
+    hole: (o) => ({ root: hazardMesh(shared, 'hole', o.halfW, o.halfL, o.id * 0.37) }),
     blast(o) {
       const g = new THREE.Group();
       // 예고: 붉은 바닥 + 네 귀퉁이 빛기둥 (멀리서도 보이게)
@@ -395,8 +370,7 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
       // 충격파: 바닥을 따라 퍼지는 빛 고리 (불꽃과 연기는 effects.js)
       const fireMat = emitMaterial(shared, new THREE.Color(1.5, 0.55, 0.12), { additive: true, opacity: 0, offset: true });
       const fire = mesh(geo.ring, fireMat, 0, 0.06, 0);
-      const scorch = mesh(geo.unit, darkDecal, 0, 0.02, 0);
-      scorch.scale.set(o.halfW * 2, 1, o.halfL * 2);
+      const scorch = hazardMesh(shared, 'scorch', o.halfW, o.halfL, o.id * 0.37);
       g.add(warn, fire, scorch);
       return { root: g, warn, warnMat, stripMat, fire, fireMat, scorch };
     },

@@ -1,6 +1,6 @@
-// FAULTLINE RUN — M4 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
+// FAULTLINE RUN — M5 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
 import * as THREE from 'three';
-import { createGame, createBot } from './game.js';
+import { createGame, createBot, starsFor } from './game.js';
 import { createCarModel } from './carModel.js';
 import { buildCarConfig, carStats } from './cars.js';
 import { createWorld } from './world.js';
@@ -20,6 +20,7 @@ import { createHud } from './hud.js';
 import { createMinimap } from './minimap.js';
 import { createEngine } from './engine.js';
 import { createAudio } from './audio.js';
+import { createAutoScale } from './autoScale.js';
 import { makeNoiseTexture, makeRandomTexture, makeSlabTexture } from './shared.js';
 
 const STEP = 1 / 120; // 물리 계산 간격 (화면 주사율과 무관하게 같은 조작감)
@@ -139,25 +140,29 @@ async function boot() {
 
   // ── 화질 적용 (실행 중에도 바꿀 수 있다)
   let q = quality.levels[qualityName];
+  let redraw = true; // 멈춰 있는 동안에는 크기가 바뀔 때만 다시 그린다
+  const auto = createAutoScale(quality.autoScale); // 느리면 그리는 해상도를 낮춘다
+  const fixedScale = params.has('scale') && params.get('scale') !== 'auto' ? Math.min(1, Math.max(0.3, Number(params.get('scale')) || 1)) : 0; // ?scale=1 로 고정 (캡처·비교용)
+  const pixelRatio = () => Math.min(window.devicePixelRatio || 1, q.pixelRatioMax) * (fixedScale || auto.scale);
   function layout() {
     const w = innerWidth;
     const h = innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, q.pixelRatioMax);
+    const pr = pixelRatio();
     renderer.setPixelRatio(pr);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     post.setSize(w, h, pr);
+    redraw = true;
     if (q.reflection === 'realtime') road.resize(w * pr * q.reflectionScale, h * pr * q.reflectionScale);
     spray.setViewportHeight(h * pr);
-    return { w, h, pr };
   }
   function applyQuality(name) {
     qualityName = name;
     q = quality.levels[name];
     store.set(STORE_KEY, name);
-    const pr = Math.min(window.devicePixelRatio || 1, q.pixelRatioMax);
-    post.build(q, innerWidth, innerHeight, pr);
+    auto.reset(q.auto);
+    post.build(q, innerWidth, innerHeight, pixelRatio());
     road.setRealtime(q.reflection === 'realtime');
     spray.setMax(q.sprayMax);
     shards.setQuality(q);
@@ -170,7 +175,8 @@ async function boot() {
     b.dataset.label = quality.levels[b.dataset.quality].label;
     b.addEventListener('click', () => applyQuality(b.dataset.quality));
   });
-  const toggleQuality = () => applyQuality(qualityName === 'high' ? 'low' : 'high');
+  const names = Object.keys(quality.levels); // 높음 → 보통 → 낮음 → 높음
+  const toggleQuality = () => applyQuality(names[(names.indexOf(qualityName) + 1) % names.length]);
   applyQuality(qualityName);
   function toggleSound() {
     audio.setMuted(!audio.muted);
@@ -190,6 +196,8 @@ async function boot() {
   } catch (_) {
     best = null;
   }
+  // 별 기준이 바뀌기 전 기록: 새 기준으로 다시 센다 (내구도를 안 적어 둔 기록은 예전 별 3개를 멀쩡한 차로 본다)
+  if (best) best.stars = starsFor(courseCfg.stars, best.time, best.durability ?? (best.stars === 3 ? 100 : 0));
   const bestEl = document.getElementById('best-record');
   function showBest() {
     bestEl.hidden = !best;
@@ -207,6 +215,9 @@ async function boot() {
   let wallAdvance = 0;
   let topKmh = 0;
   let timeScale = 1;
+  let paused = false;
+  let perfTime = 0; // 이번 판의 실제 시간과 그린 장수 (결과 화면의 평균 fps)
+  let perfFrames = 0;
   let combo = 0; // 한 번의 부스터로 연달아 부순 수
 
   function resetView() {
@@ -223,10 +234,36 @@ async function boot() {
     engine.reset();
     hud.hideResult();
   }
+  function setPaused(on) {
+    if (on === paused || (on && (!started || game.phase !== 'running'))) return;
+    paused = on;
+    document.getElementById('pause').hidden = !on;
+    audio.setPaused(on);
+    acc = 0;
+  }
+  const portrait = matchMedia('(pointer: coarse) and (orientation: portrait)');
+  portrait.addEventListener('change', () => portrait.matches && setPaused(true));
+  document.addEventListener('visibilitychange', () => document.hidden && setPaused(true));
+  document.getElementById('btn-pause').addEventListener('click', () => setPaused(true));
+  document.getElementById('btn-resume').addEventListener('click', () => (contextLost ? location.reload() : setPaused(false)));
+  // 폰이 그래픽 메모리를 거둬 가면 되살릴 수 없으므로 다시 열도록 안내한다
+  let contextLost = false;
+  canvas.addEventListener('webglcontextlost', () => {
+    contextLost = true;
+    document.getElementById('pause-title').textContent = '화면이 끊겼습니다';
+    document.getElementById('pause-lead').textContent = '기기가 그래픽 장치를 거둬 갔습니다. 다시 열면 처음부터 달릴 수 있습니다. 최고 기록은 남아 있습니다.';
+    document.getElementById('btn-resume').textContent = '다시 열기';
+    document.getElementById('btn-restart').hidden = document.getElementById('btn-pause-garage').hidden = true;
+    document.getElementById('pause').hidden = false;
+    audio.setPaused(true);
+    paused = true;
+  });
   function restart() {
-    if (!started) return;
+    if (!started || contextLost) return;
+    setPaused(false);
     game.start();
     topKmh = 0;
+    perfTime = perfFrames = 0;
     resetView();
   }
   // ── 차 고르기
@@ -254,6 +291,7 @@ async function boot() {
   $('car-prev').addEventListener('click', () => stepCar(-1));
   $('car-next').addEventListener('click', () => stepCar(1));
   function openGarage() {
+    setPaused(false);
     started = false;
     game.ready();
     resetView();
@@ -262,6 +300,7 @@ async function boot() {
     $('start').hidden = false;
   }
   $('btn-garage').addEventListener('click', openGarage);
+  $('btn-pause-garage').addEventListener('click', openGarage);
   function continueRun() {
     if (!game.canContinue) return;
     game.continueFromCheckpoint();
@@ -273,6 +312,15 @@ async function boot() {
     wrecked: ['차가 부서졌습니다', '큰 장애물은 정면으로 받지 말고 차선을 바꿔 피하세요.'],
     fall: ['끊긴 도로를 넘지 못했습니다', `점프대에는 ${courseCfg.jump.safeSpeedKmh}km/h 이상으로 들어가야 합니다. 그 전에 부스터를 아껴 두세요.`],
   };
+  // 다음 별까지 무엇이 모자랐는지
+  function nextStar(st) {
+    if (game.stars === 3) return '별 세 개를 모두 받았습니다.';
+    const lack = [];
+    const sec = game.stars === 1 ? st.twoStarSec : st.threeStarSec;
+    if (game.time > sec) lack.push(`${(Math.ceil((game.time - sec) * 10) / 10).toFixed(1)}초 더 빠르게`);
+    if (game.stars === 2 && game.durability < st.threeStarDurability) lack.push(`내구도 ${st.threeStarDurability} 이상으로`);
+    return `별 ${game.stars + 1}개까지: ${lack.join(', ')}`;
+  }
   function showResult() {
     const stats = [
       ['시간', fmtTime(game.time)],
@@ -280,24 +328,27 @@ async function boot() {
       ['점프 거리', game.stats.jumpDistance ? `${Math.round(game.stats.jumpDistance)} m` : '-'],
       ['남은 내구도', `${game.durability}`],
     ];
+    const perf = perfTime > 0 ? `이번 판 평균 ${Math.round(perfFrames / perfTime)}fps · 화질 ${q.label} · 해상도 ${Math.round((fixedScale || auto.scale) * 100)}%` : '';
     if (game.phase === 'finished') {
       let record = '';
       if (game.continued) record = '이어 하기로 도착해 기록은 남지 않습니다.';
       else if (!best || game.time < best.time) {
-        best = { time: game.time, stars: game.stars, car: car.cfg.id };
+        const faster = best ? ` (${(best.time - game.time).toFixed(2)}초 단축)` : '';
+        best = { time: game.time, stars: game.stars, car: car.cfg.id, durability: game.durability };
         store.set(BEST_KEY, JSON.stringify(best));
-        record = '새 최고 기록!';
+        record = `새 최고 기록!${faster}`;
         showBest();
-      } else record = `최고 기록 ${fmtTime(best.time)}`;
+      } else record = `최고 기록 ${fmtTime(best.time)} · ${(game.time - best.time).toFixed(2)}초 느림`;
       const st = courseCfg.stars;
       hud.showResult({
         success: true,
-        kicker: '터널 진입',
+        kicker: `터널 진입 · ${carList.cars[carIndex].name}`,
         title: '탈출 성공',
         lead: record,
         stars: game.stars,
         stats,
-        hint: `★★ ${st.twoStarSec}초 이내 · ★★★ ${st.twoStarSec}초 이내 + 내구도 ${st.threeStarDurability} 이상`,
+        hint: nextStar(st),
+        perf,
       });
     } else {
       const [title, lead] = failText[game.failReason];
@@ -310,12 +361,13 @@ async function boot() {
         stars: 0,
         stats,
         canContinue: game.canContinue,
+        perf,
         hint: game.canContinue ? '이어 하기: 끊긴 도로 직전부터 다시 달립니다 (기록은 남지 않음).' : '',
       });
     }
   }
 
-  const input = createInput({ onRestart: restart, onQuality: toggleQuality, onMute: toggleSound, controls });
+  const input = createInput({ onRestart: restart, onQuality: toggleQuality, onMute: toggleSound, onPause: () => !contextLost && setPaused(!paused), controls });
   document.getElementById('btn-quality').addEventListener('click', toggleQuality);
   document.getElementById('btn-restart').addEventListener('click', restart);
   document.getElementById('btn-retry').addEventListener('click', restart);
@@ -330,6 +382,7 @@ async function boot() {
       }
       return;
     }
+    if (paused && e.code === 'Enter' && !e.repeat && !e.target.closest('button')) return $('btn-resume').click();
     if (e.code !== 'Enter' || !hud.resultVisible) return;
     if (game.canContinue) continueRun();
     else restart();
@@ -412,13 +465,22 @@ async function boot() {
   let time = 0;
   let frameCount = 0;
   let lastClock = 0;
+  let renderScene = () => {}; // 마지막 화면을 그대로 다시 그린다 (멈춘 채 창 크기가 바뀔 때)
 
   function frame(now) {
     requestAnimationFrame(frame);
     const rawDt = Math.max(0, (now - last) / 1000);
     const dt = Math.min(0.1, rawDt);
     last = now;
+    if (paused && !redraw) return;
+    redraw = false;
+    if (paused) return renderScene();
     time += dt;
+    if (started && game.phase === 'running' && rawDt < 1) {
+      perfTime += rawDt;
+      perfFrames++;
+    }
+    if (started && !fixedScale && auto.update(rawDt) !== null) layout();
 
     if (started) {
       if (timeScale > 0) director.update(dt);
@@ -497,7 +559,8 @@ async function boot() {
     // 화면이 빨려 들어가는 점: 평소엔 길 앞, 연출 카메라일 때는 차
     if (shot || !started) aheadPos.copy(carPos);
     else aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
-    post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
+    renderScene = () => post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
+    renderScene();
 
     audio.update(director.timeScale);
     hud.setRpm(engine.ratio);
@@ -524,11 +587,17 @@ async function boot() {
     get quality() {
       return qualityName;
     },
+    get scale() {
+      return fixedScale || auto.scale;
+    },
     get fps() {
       return hud.fps;
     },
     get frames() {
       return frameCount;
+    },
+    get paused() {
+      return paused;
     },
     get resultVisible() {
       return hud.resultVisible;

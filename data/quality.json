@@ -1,6 +1,15 @@
 {
-  "_comment": "화질 단계. 기획서 10장 기준. 높음/낮음 두 단계.",
+  "_comment": "화질 단계. 기획서 10장 기준. autoScale = 느릴 때 해상도를 낮추는 규칙 (min: 가장 낮은 배율, downFps 아래면 낮추고 upFps 위면 되돌린다).",
   "default": { "desktop": "high", "mobile": "low" },
+  "autoScale": {
+    "step": 0.86,
+    "windowSec": 1.0,
+    "settleSec": 0.6,
+    "minGain": 1.06,
+    "giveUpSec": 25,
+    "upAfterSec": 6,
+    "ignoreGapSec": 0.25
+  },
   "levels": {
     "high": {
       "label": "높음",
@@ -16,7 +25,25 @@
       "smokeMax": 1400,
       "fxScale": 1,
       "shardMax": 260,
-      "shardsPerSmash": 30
+      "shardsPerSmash": 30,
+      "auto": { "min": 0.6, "downFps": 48, "upFps": 57 }
+    },
+    "medium": {
+      "label": "보통",
+      "pixelRatioMax": 1.5,
+      "msaaSamples": 2,
+      "reflection": "env",
+      "reflectionScale": 0,
+      "motionBlur": true,
+      "motionBlurSamples": 6,
+      "bloom": true,
+      "speedLines": false,
+      "sprayMax": 1000,
+      "smokeMax": 600,
+      "fxScale": 0.65,
+      "shardMax": 160,
+      "shardsPerSmash": 20,
+      "auto": { "min": 0.6, "downFps": 42, "upFps": 56 }
     },
     "low": {
       "label": "낮음",
@@ -32,7 +59,8 @@
       "smokeMax": 180,
       "fxScale": 0.35,
       "shardMax": 90,
-      "shardsPerSmash": 14
+      "shardsPerSmash": 14,
+      "auto": { "min": 0.6, "downFps": 38, "upFps": 55 }
     }
   }
 }

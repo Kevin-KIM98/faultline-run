@@ -264,6 +264,7 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
   }
   const sideMesh = new THREE.Mesh(mergeGeometries(side), material);
   sideMesh.frustumCulled = false;
+  mesh.renderOrder = sideMesh.renderOrder = 2;
 
   const tmpPos = new THREE.Vector3();
   const tmpDir = new THREE.Vector3();

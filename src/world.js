@@ -42,6 +42,7 @@ varying vec3 vDir;
 void main() {
   vDir = position;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  gl_Position.z = gl_Position.w * 0.99999; // 가장 먼 곳
 }
 `;
 
@@ -56,10 +57,9 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
     uniforms: { uSunDir: shared.uSunDir, uNoise: { value: noiseTex }, uHills: { value: 0 } },
     side: THREE.BackSide,
     depthWrite: false,
-    depthTest: false,
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(1500, 32, 16), skyMat);
-  sky.renderOrder = -10;
+  sky.renderOrder = 10; // 맨 나중에: 건물과 도로가 덮은 곳은 칠하지 않는다
   sky.frustumCulled = false;
   scene.add(sky);
 
@@ -128,7 +128,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
     curb.position.set(s * (roadHalf + 0.125), 0.1, 0);
     followers.add(curb);
   }
-  followers.traverse((o) => (o.frustumCulled = false));
+  followers.traverse((o) => ((o.frustumCulled = false), (o.renderOrder = 5))); // 땅은 도로·건물 다음에
 
   const buildings = createBuildings({ scene, track, shared, noiseTex, randTex, ranges });
   const street = createStreet({ scene, track, shared, ranges, crackedM });

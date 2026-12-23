@@ -454,6 +454,7 @@ export function createBuildings({ scene, track, shared, noiseTex, randTex, range
   const leans = new THREE.InstancedBufferAttribute(new Float32Array(count), 1).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('aLean', leans);
   mesh.frustumCulled = false;
+  mesh.renderOrder = 1; // 차·장애물 다음, 도로보다 먼저
   scene.add(mesh);
 
   return {

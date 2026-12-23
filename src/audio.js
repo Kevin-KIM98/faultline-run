@@ -119,10 +119,11 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
     src.start(ctx.currentTime + delay);
   }
 
+  let paused = false;
   document.addEventListener('visibilitychange', () => {
     if (!ctx) return;
     if (document.hidden) ctx.suspend();
-    else ctx.resume();
+    else if (!paused) ctx.resume(); // 멈춤 화면이면 '계속하기'를 누를 때까지 조용히
   });
 
   return {
@@ -168,6 +169,11 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
         nodes = null;
         console.warn(e.message);
       }
+    },
+    // 멈춤 화면: 소리 장치째 쉬게 한다
+    setPaused(on) {
+      paused = on;
+      if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => {});
     },
     setMuted(on) {
       mute = on;

@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: **M4 차·소리 완료 + 거리 개편·차 선택 추가, 사용자 승인 대기.** 승인 전에는 M5를 시작하지 않는다.
+- 현재 단계: **M5 마감 완료, 사용자 승인 대기** (실제 폰의 fps 확인이 남아 있다). M1~M4는 승인됨.
 
 ## 실행·확인
 
@@ -17,7 +17,7 @@ node tools/capture.mjs <폴더> --hires  # 같은 확인을 2배 해상도 캡�
 node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리기
 ```
 
-- 주소 뒤에 `?q=high` / `?q=low` 로 화질 지정, `?touch` 로 PC에서도 터치 버튼 표시, `?bot` 으로 자동 운전.
+- 주소 뒤에 `?q=high|medium|low` 로 화질, `?scale=1` 로 해상도 고정(자동 조절 끔), `?touch` 로 PC에서도 터치 버튼 표시, `?bot` 으로 자동 운전.
 - 점검용으로 `window.__game` (game, warp(거리), fastForward(초), setBot, setTimeScale)이 열려 있다. 게임 로직에서는 쓰지 않는다.
 
 ## 폴더
@@ -33,6 +33,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/carModel.js`, `src/carBody.js`, `src/trafficModel.js` | 주인공 차와 교통 차량 (단면을 이어 만든 곡면, 독자 디자인) |
 | `src/audio.js`, `src/synth.js`, `src/engine.js` | 소리 재생, 파형 합성, 엔진 회전수. synth·engine은 브라우저 없음 |
 | `src/props.js`, `src/minimap.js` | 잔해·나무·표지판 모양, 미니맵 |
+| `src/autoScale.js`, `src/hazards.js` | 느릴 때 해상도를 낮추는 규칙(three.js 없음), 구덩이·균열·폭발 자국 셰이더 |
 | `src/world.js`, `src/buildings.js`, `src/street.js` | 하늘·조명·보도 / 건물(창·상가·간판) / 가로등·신호등·가로수 (300m 구간 × 4) |
 | `src/road.js` | 젖은 노면. 높음 = 거울 카메라 실시간 반사, 낮음 = 계산식 반사 |
 | `src/vfx.js`, `src/effects.js` | 불꽃·연기·먼지 입자와, 언제 무엇을 내보낼지. 게임 규칙은 읽기만 한다 |
@@ -66,7 +67,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 - 좌표: 앞 = -Z, 오른쪽 = +X, 노면 = y 0. 차는 늘 z -300~0 안에 있고 300m를 넘으면 좌표를 되감는다.
   → 풍경·노면 무늬는 300m마다 똑같이 되풀이돼야 한다 (노이즈 나눗값이 300의 약수인 이유).
 - 색은 선형 HDR로 그린 뒤 `src/post.js` 마지막 단계에서 톤 매핑·색보정·sRGB 변환을 한 번에 한다.
-- 하늘 색 계산식(`SKY_GLSL`)을 하늘·안개·건물 유리·낮음 화질 반사가 함께 쓴다. 분위기를 바꿀 때는 여기부터.
+- 하늘 색 계산식(`SKY_GLSL`)을 하늘·안개·건물 유리·낮음 화질 반사가 함께 쓴다. 분위기를 바꿀 때는 여기부터. 안개색(`FOG_GLSL`)은 빠르게 하려고 풀어 쓴 값이라 함께 고친다. 하늘은 맨 나중에 그린다.
 - 커브는 실제로 길을 꺾지 않고 셰이더가 앞쪽을 옆으로 휜다(`BEND_GLSL`, `uBend`). 새 재질은 `materials.js`의 `propMaterial`/`emitMaterial`로 만들어야 함께 휜다. three.js 기본 재질은 휘지 않는다.
 - 코스의 특정 거리에만 보이는 것은 재질의 `show`/`hide` 거리 범위로 처리한다 (끊긴 도로, 해안, 터널).
 - 장애물 배치는 씨앗 고정(`data/course.json`의 seed). 배치·간격·피해량을 바꾸면 `tests/difficulty.test.mjs`(사람처럼 늦고 서툰 가상 운전자의 완주율)와, 차 네 대를 모두 보는 `tests/cars.test.mjs`로 확인한다. 반응이 0초인 자동 운전 완주는 난이도의 근거가 못 된다.

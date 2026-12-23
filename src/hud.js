@@ -221,6 +221,7 @@ export function createHud({ course } = {}) {
       $('btn-continue').hidden = !info.canContinue;
       $('btn-retry').textContent = info.success ? '다시 하기' : '처음부터';
       $('result-hint').textContent = info.hint || '';
+      $('result-perf').textContent = info.perf || '';
     },
     hideResult() {
       el.result.hidden = true;

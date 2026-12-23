@@ -208,7 +208,7 @@ test('반응이 늦고 부스터를 안 쓰는 자동 운전도 완주한다 (�
   assert.equal(g.phase, 'finished', `실패: ${g.failReason} @${g.car.distance.toFixed(0)}m`);
 });
 
-test('별점: 도착 ★ / 85초 이내 ★★ / 85초 이내 + 내구도 70 이상 ★★★', () => {
+test('별점: 도착 ★ / 62초 이내 ★★ / 60초 이내 + 내구도 85 이상 ★★★', () => {
   const finish = (time, durability) => {
     const g = newGame(noObstacles);
     g.start();
@@ -222,8 +222,9 @@ test('별점: 도착 ★ / 85초 이내 ★★ / 85초 이내 + 내구도 70 이
     return g.stars;
   };
   assert.equal(finish(100, 100), 1);
-  assert.equal(finish(80, 60), 2);
-  assert.equal(finish(80, 70), 3);
+  assert.equal(finish(61.5, 100), 2);
+  assert.equal(finish(58, 60), 2);
+  assert.equal(finish(59, 85), 3);
 });
 
 test('이어 하기: 4구간 이후 실패하면 4구간 직전부터, 기록 없음 표시', () => {

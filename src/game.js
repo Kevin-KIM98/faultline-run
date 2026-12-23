@@ -2,6 +2,12 @@
 import { createCar, KMH } from './carPhysics.js';
 import { buildCourse, isSolid, laneX } from './course.js';
 
+// 별점: 도착 1, 시간 안에 2, 더 빠르고 차도 멀쩡하면 3
+export function starsFor(st, time, durability) {
+  if (time <= st.threeStarSec && durability >= st.threeStarDurability) return 3;
+  return time <= st.twoStarSec ? 2 : 1;
+}
+
 export function createGame({ carCfg, track, courseCfg }) {
   const course = buildCourse(courseCfg, track);
   const car = createCar(carCfg, track);
@@ -279,8 +285,7 @@ export function createGame({ carCfg, track, courseCfg }) {
       }
       if (car.distance >= course.length) {
         game.phase = 'finished';
-        const st = courseCfg.stars;
-        game.stars = 1 + (game.time <= st.twoStarSec ? 1 : 0) + (game.time <= st.twoStarSec && game.durability >= st.threeStarDurability ? 1 : 0);
+        game.stars = starsFor(courseCfg.stars, game.time, game.durability);
         game.events.push({ type: 'finish', time: game.time, stars: game.stars });
       }
     },

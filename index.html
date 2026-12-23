@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#120c0a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>FAULTLINE RUN — M4 시험판</title>
+    <title>FAULTLINE RUN — M5 시험판</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./src/style.css" />
     <script type="importmap">
@@ -26,14 +26,14 @@
     <!-- 주행 화면 표시 -->
     <div id="hud" hidden>
       <div class="hud-top-left">
-        <span class="badge">M4 시험판</span>
+        <span class="badge">M5 시험판</span>
         <span id="fps" class="fps">-- fps</span>
       </div>
       <div class="hud-top-right">
         <button id="btn-sound" type="button" class="chip" data-sound>소리 <b>켬</b></button>
         <button id="btn-quality" type="button" class="chip">화질 <b id="quality-label">-</b></button>
         <button id="btn-full" type="button" class="chip" hidden>전체 화면</button>
-        <button id="btn-restart" type="button" class="chip">다시</button>
+        <button id="btn-pause" type="button" class="chip">멈춤</button>
       </div>
       <!-- 진행 막대: 붉은 부분이 무너진 구간, 흰 표시가 내 차 -->
       <div class="hud-progress">
@@ -98,13 +98,27 @@
           <button id="btn-garage" type="button" class="start-btn ghost">차 바꾸기</button>
         </div>
         <p class="hint" id="result-hint"></p>
+        <p class="hint perf" id="result-perf"></p>
+      </div>
+    </div>
+
+    <!-- 멈춤 화면 -->
+    <div id="pause" class="overlay result" hidden>
+      <div class="panel">
+        <h2 id="pause-title">잠시 멈춤</h2>
+        <p class="lead" id="pause-lead"></p>
+        <div class="result-buttons">
+          <button id="btn-resume" type="button" class="start-btn">계속하기</button>
+          <button id="btn-restart" type="button" class="start-btn ghost">처음부터</button>
+          <button id="btn-pause-garage" type="button" class="start-btn ghost">차 바꾸기</button>
+        </div>
       </div>
     </div>
 
     <!-- 시작 화면: 왼쪽은 세워 둔 차, 오른쪽은 고르기 -->
     <div id="start" class="overlay garage">
       <div class="garage-title">
-        <p class="kicker">M4 시험판</p>
+        <p class="kicker">M5 시험판</p>
         <h1>FAULTLINE RUN</h1>
         <p class="lead" id="start-status">불러오는 중…</p>
       </div>
@@ -120,6 +134,7 @@
         <div class="quality-pick" role="group" aria-label="화질과 소리">
           <span>화질</span>
           <button type="button" class="seg" data-quality="high">높음</button>
+          <button type="button" class="seg" data-quality="medium">보통</button>
           <button type="button" class="seg" data-quality="low">낮음</button>
           <button type="button" class="seg" data-sound>소리 <b>켬</b></button>
         </div>
@@ -129,7 +144,7 @@
           <span><kbd>←</kbd><kbd>→</kbd> 조향 (마우스 끌기도 가능)</span>
           <span><kbd>↓</kbd> / <kbd>Space</kbd> 브레이크·드리프트</span>
           <span><kbd>Shift</kbd> 부스터 (무적)</span>
-          <span><kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질 · <kbd>M</kbd> 소리</span>
+          <span><kbd>P</kbd> 멈춤 · <kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질 · <kbd>M</kbd> 소리</span>
         </div>
         <div class="controls controls-touch">
           <span><b>화면을 누른 채 좌우로</b> 조향</span>

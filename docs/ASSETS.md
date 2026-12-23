@@ -14,15 +14,15 @@
 | traffic_car | 3D | 세단·승합차 (`src/trafficModel.js`, 특정 차종을 닮지 않은 일반 형태) | 완료 (코드) | - |
 | debris_small, debris_big | 3D | 깨진 콘크리트 덩어리 + 철근 (`src/props.js`) | 완료 (코드) | - |
 | shards | 입자 | 상자 조각 + 빛나는 불꽃 (`src/shards.js`) | 완료 (코드) | - |
-| road_crack, road_hole | 무늬 | 검은 판 + 빛나는 선 | 자리표시 | M5 |
+| road_crack, road_hole | 무늬 | 깨진 가장자리와 안쪽 벽이 보이는 셰이더 (`src/hazards.js`) | 완료 (코드) | - |
 | blast_warning, blast_fire | 효과 | 붉은 바닥·빛기둥, 불꽃·연기 입자 (`src/vfx.js`) | 완료 (코드) | - |
 | collapse_wall | 효과 | 굴러오는 먼지 구름, 길 위로 기울어지는 건물 (`src/ruins.js`) | 완료 (코드) | - |
 | jump_ramp, chasm | 3D | 경사판·줄무늬, 바위와 철근이 드러난 절단면 | 완료 (코드) | - |
 | coast_sea, coast_cliff, guardrail, palm, hills | 3D | 바다 판, 바위 결 절벽, 휘어진 야자수, 먼 산줄기 | 완료 (코드) | - |
 | tunnel, finish_gate, road_sign | 3D | 둥근 천장, 돌테 입구, 표지판(글자는 기기 글꼴로 그림), 빛나는 문 | 완료 (코드) | - |
-| ui_hud | 화면 | HTML·CSS (진행 막대, 내구도, 결과 화면) | 자리표시 | M5 |
+| ui_hud | 화면 | HTML·CSS (진행 막대, 내구도, 결과·멈춤 화면) | 완료 (코드) | - |
 | sfx_engine, sfx_wind, sfx_tire, sfx_* (충돌·폭발·붕괴 등 14종) | 소리 | 코드로 합성 (`src/synth.js`), 음원 파일 없음 | 완료 (코드) | - |
-| bgm | 음악 | 없음 | 필요 | 직접 만든 곡 사용 가능 |
+| bgm | 음악 | 없음 (배경 음악 없이 엔진음·효과음만) | 필요 (선택) | 직접 만든 곡 사용 가능 |
 
 ## 외부에서 가져온 것
 

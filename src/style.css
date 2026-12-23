@@ -9,6 +9,7 @@ body {
   overflow: hidden;
   background: #120c0a;
   color: #fff;
+  word-break: keep-all; /* 우리말이 낱말 중간에서 끊기지 않게 */
   font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
@@ -774,7 +775,7 @@ body[data-cine='finish'] #touch {
   padding: 0;
   background: linear-gradient(90deg, rgba(14, 11, 8, 0) 45%, rgba(14, 11, 8, 0.5)), linear-gradient(180deg, rgba(14, 11, 8, 0.82), rgba(14, 11, 8, 0.6) 16%, rgba(14, 11, 8, 0) 40%, rgba(14, 11, 8, 0) 70%, rgba(14, 11, 8, 0.7));
   --pad: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
-  --panel: clamp(270px, 30vw, 360px);
+  --panel: clamp(296px, 30vw, 380px);
 }
 .garage-title {
   position: absolute;
@@ -859,9 +860,9 @@ body[data-cine='finish'] #touch {
   gap: 6px;
 }
 .garage-panel .seg {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
-  padding: 8px 6px;
+  padding: 8px 5px;
   white-space: nowrap;
 }
 .car-arrow {
@@ -925,4 +926,13 @@ body[data-cine='finish'] #touch {
   .garage-help .controls {
     font-size: 12px;
   }
+}
+
+/* ── M5: 결과 화면의 기기 정보, 멈춤 화면 ───────────────── */
+.hint.perf {
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+#pause .result-buttons {
+  margin-top: 18px;
 }
