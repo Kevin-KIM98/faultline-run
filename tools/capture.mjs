@@ -203,6 +203,15 @@ async function mountain(label, opt, tag, part) {
   check(`${label} 코스: 도시로 돌아오면 도시 기록이 보인다`, (await id()) === 'city' && (await page.textContent('#best-record')).includes('1:00.5'), await page.textContent('#best-record'));
   await context.close();
 }
+// 진짜 터치로 위로 민다 (touch-action이 막고 있으면 밀리지 않는다)
+async function swipeUp(page, x, y, dist) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type, yy) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: yy }] });
+  await send('touchStart', y);
+  for (let i = 1; i <= 10; i++) await send('touchMove', y - (dist * i) / 10);
+  await send('touchEnd');
+  await page.waitForTimeout(400);
+}
 // 시작 화면에서 코스 고르기 창을 열어 고른다
 async function pick(page, id) {
   await page.click('#course-open');
@@ -539,6 +548,27 @@ const scenarios = {
       });
       check(`${label} 코스 고르기: 12장이 한 화면에 들어온다`, v.cards === 12 && !v.wide && !v.tall && !v.cut, JSON.stringify(v));
       await page.screenshot({ path: join(OUT, `${tag}-39-courses.png`) });
+      if (opt === PHONE) {
+        // 실제 폰은 주소창 때문에 더 낮다. 아주 낮으면 손가락으로 밀어 아래 코스를 고른다
+        const fits = () => page.evaluate(() => { const b = document.getElementById('courses'); return b.scrollHeight <= b.clientHeight + 1; });
+        await page.setViewportSize({ width: 855, height: 348 });
+        check('폰 코스 고르기: 주소창이 있는 높이(348)에서도 12장이 다 보인다', await fits());
+        await page.screenshot({ path: join(OUT, 'phone-39-courses-348.png') });
+        await page.setViewportSize({ width: 740, height: 250 });
+        await swipeUp(page, 370, 200, 150);
+        const top = await page.evaluate(() => document.getElementById('courses').scrollTop);
+        check('폰 코스 고르기: 낮은 화면(250)에서 손가락으로 밀린다', !(await fits()) && top > 20 && !(await page.isHidden('#courses')), `${top.toFixed(0)}px`);
+        await page.screenshot({ path: join(OUT, 'phone-39-courses-250.png') });
+        await Promise.all([page.waitForEvent('load'), page.tap('[data-course="storm"]')]);
+        await page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled);
+        check('폰 코스 고르기: 밀어서 마지막 코스를 고른다', (await page.evaluate(() => window.__game.courseId)) === 'storm');
+        await page.setViewportSize({ width: 740, height: 230 });
+        await swipeUp(page, 620, 190, 120);
+        const p = await page.evaluate(() => { const e = document.querySelector('.garage-panel'); return [e.scrollTop, e.scrollHeight - e.clientHeight]; });
+        check('폰 시작 화면: 낮은 화면에서 고르기 판이 밀린다', p[1] < 2 || p[0] > 10, p.join(' / '));
+        await page.setViewportSize(PHONE.viewport);
+        await page.click('#course-open');
+      }
       await page.keyboard.press('Escape');
       check(`${label} 코스 고르기: Esc로 닫힌다`, await page.isHidden('#courses'));
       await context.close();
@@ -649,9 +679,9 @@ const scenarios = {
   // 차 고르기: 폰 가로에서 버튼·글자가 겹치거나 잘리지 않는다
   async phoneCars() {
     const { context, page } = await open('폰 차', PHONE);
-    for (const [w, h] of [[844, 390], [667, 375], [932, 430]]) {
+    for (const [w, h] of [[844, 390], [855, 348], [667, 375], [932, 430]]) {
       await page.setViewportSize({ width: w, height: h });
-      await page.tap('#car-next');
+      if (h !== 348) await page.tap('#car-next'); // 세 번 넘기면 네 번째 차
       await frames(page, 2);
       const bad = await page.evaluate(() => {
         const ids = ['.garage-title h1', '#start-status', '#course-open', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
