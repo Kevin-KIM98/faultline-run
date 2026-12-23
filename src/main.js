@@ -12,6 +12,8 @@ import { createEffects } from './effects.js';
 import { planRuins, leanAt } from './ruins.js';
 import { createPost } from './post.js';
 import { createChaseCamera } from './chaseCamera.js';
+import { createCineCamera } from './cineCamera.js';
+import { createDirector } from './director.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
 import { makeNoiseTexture, makeRandomTexture } from './shared.js';
@@ -96,6 +98,8 @@ async function boot() {
   const spray = createSpray(scene, maxSpray, shared);
   const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
   const chase = createChaseCamera(camera);
+  const cine = createCineCamera(camera, vfxCfg.cine);
+  const director = createDirector(vfxCfg.cine, course.jump, courseCfg.jump.gravityMs2);
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
   const fx = createEffects({
     cfg: vfxCfg,
@@ -182,6 +186,7 @@ async function boot() {
     shards.clear();
     chase.snap(car);
     fx.reset();
+    director.reset();
     hud.hideResult();
   }
   function restart() {
@@ -287,6 +292,7 @@ async function boot() {
   function handleEvents() {
     for (const e of game.drainEvents()) {
       fx.onEvent(e);
+      director.onEvent(e, car.speed);
       if (e.type === 'section') {
         const s = courseCfg.sections[e.index];
         hud.setSection(s.name);
@@ -301,9 +307,9 @@ async function boot() {
         hud.toast(combo > 1 ? `파괴! ×${combo}` : '파괴!', 'good');
       } else if (e.type === 'nearMiss') hud.toast(`아슬아슬! 부스터 +${carCfg.boost.nearMissChargePct}%`, 'good');
       else if (e.type === 'blastWarn' && !game.invincible) hud.toast(`폭발 예고! ${blastAdvice(e.obstacle)}`, 'bad', 1.1);
-      else if (e.type === 'takeoff') hud.toast('점프!', '', 1.0);
+      else if (e.type === 'takeoff' && !director.clears(car.speed)) hud.toast('속도 부족!', 'bad', 1.0);
       else if (e.type === 'land') hud.toast(`착지 · ${Math.round(e.distance)}m`, 'good');
-      else if (e.type === 'finish' || e.type === 'fail') endTimer = e.type === 'finish' ? 1.3 : 1.1;
+      else if (e.type === 'finish' || e.type === 'fail') endTimer = e.type === 'finish' ? vfxCfg.cine.finish.resultDelaySec : 1.1;
     }
   }
   function stepGame(dt) {
@@ -335,8 +341,9 @@ async function boot() {
     time += dt;
 
     if (started) {
-      acc += dt * timeScale;
-      const maxSteps = Math.ceil(14 * timeScale);
+      if (timeScale > 0) director.update(dt);
+      acc += dt * timeScale * director.timeScale;
+      const maxSteps = Math.ceil(14 * Math.max(timeScale, 0));
       let steps = 0;
       while (acc >= STEP && steps < maxSteps) {
         stepGame(STEP);
@@ -382,10 +389,13 @@ async function boot() {
     const onRoad = course.groundAt(d) !== null;
     if (!onRoad) model.shadow.visible = false;
     chase.update(dt, car, carZ, time, danger);
+    const shot = director.shot;
+    if (shot) cine.apply(shot, car, carZ);
+    hud.setCine(shot ? shot.name : '');
     world.follow(carZ);
     world.updateLeans(base, leanOf);
     road.follow(car.x, carZ, car.braking ? 1 : 0);
-    view.update(base, time, track.viewDistanceM, wallAdvance);
+    view.update(base, time, track.viewDistanceM, wallAdvance, !!shot);
 
     // 물보라: 뒷바퀴가 주로, 드리프트 때는 미끄러지는 반대쪽으로 더 튄다 (공중에서는 없음)
     const th = -car.yaw;
@@ -403,8 +413,10 @@ async function boot() {
 
     road.renderReflection(renderer, scene, camera, hiddenInReflection);
     carPos.set(car.x, 0.6 + Math.max(car.y, -6), carZ);
-    aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
-    post.render({ speedRatio: car.speed / car.vTop, boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
+    // 화면이 빨려 들어가는 점: 평소엔 길 앞, 연출 카메라일 때는 차
+    if (shot) aheadPos.copy(carPos);
+    else aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
+    post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
 
     hud.update(dt, car, carCfg.boost.minActivatePct, game, rawDt);
     frameCount++;
@@ -456,6 +468,7 @@ async function boot() {
       shards.clear();
       chase.snap(car);
       fx.reset();
+      director.reset();
     },
     // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)
     settleCamera() {
@@ -464,6 +477,11 @@ async function boot() {
     },
     scene,
     vfx,
+    director,
+    // 지금 기울어져 있는 길가 건물 수
+    get leaning() {
+      return [...ruins.values()].filter((r) => Math.abs(r.d - car.distance) < 300 && leanAt(r, car.distance) > 0.05).length;
+    },
     // 화면을 그리지 않고 규칙만 빠르게 돌린다 (끝나면 멈춘다)
     fastForward(seconds) {
       for (let i = 0; i < seconds / STEP && game.phase === 'running'; i++) stepGame(STEP);

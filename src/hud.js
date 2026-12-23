@@ -61,6 +61,12 @@ export function createHud({ course } = {}) {
       el.toast.className = `toast on ${kind}`;
       toastTimer = sec;
     },
+    // 연출 카메라가 켜져 있는 동안: 위아래 검은 띠 (cine: '' | 'jump' | 'finish')
+    setCine(name) {
+      if (last.cine === name) return;
+      last.cine = name;
+      document.body.dataset.cine = name;
+    },
     flash() {
       el.flash.classList.add('on');
       flashTimer = 0.08;

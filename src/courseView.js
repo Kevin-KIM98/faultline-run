@@ -180,6 +180,25 @@ export function createCourseView({ scene, shared, track, game, billowCount }) {
   addFixed(new THREE.Mesh(new THREE.PlaneGeometry(3000, 34), propMaterial(shared, 0x2a221d, 0.0, { side: THREE.DoubleSide })), jump.gapEnd, 0, -17);
   addFixed(new THREE.Mesh(new THREE.BoxGeometry(roadHalf * 2 + 10, 1.2, 0.4), propMaterial(shared, 0x6a655e, 0.1)), jump.gapEnd - 0.2, 0, -0.6);
   addFixed(new THREE.Mesh(flat(new THREE.PlaneGeometry(roadHalf * 2, 1.2)), emitMaterial(shared, orange, { offset: true })), jump.gapEnd + 1, 0, 0.03);
+  // 뛰어오른 쪽 절단면: 앞모습 카메라에서 끊긴 깊이가 보이게. 도로 두께, 어두운 흙, 깊은 곳의 불빛.
+  const cut = new THREE.Group();
+  const strata = [
+    [0.9, -0.45, propMaterial(shared, 0x8a8278, 0.1)],
+    [6, -3.9, propMaterial(shared, 0x33271f, 0.0)],
+    [27, -20.4, propMaterial(shared, 0x120d0b, 0.0)],
+  ];
+  for (const [h, y, m] of strata) {
+    const face = new THREE.Mesh(new THREE.BoxGeometry(3000, h, 0.4), m);
+    face.position.y = y;
+    cut.add(face);
+  }
+  for (let i = 0; i < 9; i++) {
+    const vein = new THREE.Mesh(new THREE.BoxGeometry(0.18, 3 + rnd() * 5, 0.1), emitMaterial(shared, new THREE.Color(3.0, 0.8, 0.12)));
+    vein.position.set((i - 4) * 5 + rnd() * 3, -6 - rnd() * 5, -0.3);
+    vein.rotation.z = (rnd() - 0.5) * 1.4;
+    cut.add(vein);
+  }
+  addFixed(cut, jump.lip - 0.3);
   const arrowGeo = new THREE.BoxGeometry(1.5, 1.5, 0.2);
   const arrowMat = emitMaterial(shared, orange);
   for (let d = jump.lip - cfg.jump.noticeFromM; d < jump.lip - 20; d += 50) {

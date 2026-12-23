@@ -653,3 +653,38 @@ kbd {
     margin: 8px 0 10px;
   }
 }
+
+/* ── M3: 연출 카메라 ───────────────── */
+#cine-bars::before,
+#cine-bars::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #000;
+  pointer-events: none;
+  transition: transform 0.12s ease-out;
+}
+#cine-bars::before {
+  top: 0;
+  transform: translateY(-100%);
+}
+#cine-bars::after {
+  bottom: 0;
+  transform: translateY(100%);
+}
+body[data-cine='jump'] #cine-bars::before,
+body[data-cine='jump'] #cine-bars::after,
+body[data-cine='finish'] #cine-bars::before,
+body[data-cine='finish'] #cine-bars::after {
+  transform: none;
+}
+/* 연출 중에는 숫자판을 흐리게. 버튼은 누르던 손가락이 풀리지 않게 그대로 둔다. */
+body[data-cine='jump'] #toast,
+body[data-cine='jump'] #notice,
+body[data-cine='jump'] .hud-speed,
+body[data-cine='finish'] .hud-speed,
+body[data-cine='finish'] #touch {
+  opacity: 0;
+}

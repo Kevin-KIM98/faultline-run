@@ -37,15 +37,15 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
       vfx.spawn({ x: x + rand(-1, 1) * spreadX, y: y + rand(0, 0.8), d: d + rand(-1, 1) * spreadD, vx: rand(-4, 4), vy: rand(0.4, 1) * up, vd: vd * rand(0.6, 1), life: life * rand(0.6, 1.2), from: size * 0.3, to: size * rand(0.8, 1.4), opacity, drag: 1.8, rise: 0.3, color }),
     );
   }
-  function explosion(d, x, halfW, halfL, c, size = 1) {
+  function explosion(d, x, halfW, halfL, c, size = 1, delay = 0) {
     times(c.fire, () => {
       const a = rand(0, 6.28);
       const v = rand(2, 13) * size;
-      vfx.spawn({ x: x + rand(-1, 1) * halfW * 0.7, y: rand(0.4, 1.6), d: d + rand(-1, 1) * halfL * 0.7, vx: Math.cos(a) * v * 0.7, vy: rand(4, 17) * size, vd: Math.sin(a) * v, life: rand(0.55, 1.15), from: 1.4 * size, to: rand(4.5, 8.5) * size, fire: true, opacity: 0.95, drag: 2.4, rise: 3 });
+      vfx.spawn({ x: x + rand(-1, 1) * halfW * 0.7, y: rand(0.4, 1.6), d: d + rand(-1, 1) * halfL * 0.7, vx: Math.cos(a) * v * 0.7, vy: rand(4, 17) * size, vd: Math.sin(a) * v, life: rand(0.55, 1.15), from: 1.4 * size, to: rand(4.5, 8.5) * size, fire: true, opacity: 0.95, drag: 2.4, rise: 3, delay });
     });
     // 연기는 위로 올려 보내서 노면을 가리지 않는다
     times(c.smoke, () =>
-      vfx.spawn({ x: x + rand(-1, 1) * halfW, y: rand(2, 5) * size, d: d + rand(-1, 1) * halfL, vx: rand(-2, 2), vy: rand(6, 15) * size, vd: rand(-2, 2), life: rand(1.6, 3.2), from: 2.5 * size, to: rand(8, 14) * size, opacity: 0.6, drag: 1.1, rise: 0.8, color: DARK, delay: rand(0.05, 0.3) }),
+      vfx.spawn({ x: x + rand(-1, 1) * halfW, y: rand(2, 5) * size, d: d + rand(-1, 1) * halfL, vx: rand(-2, 2), vy: rand(6, 15) * size, vd: rand(-2, 2), life: rand(1.6, 3.2), from: 2.5 * size, to: rand(8, 14) * size, opacity: 0.6, drag: 1.1, rise: 0.8, color: DARK, delay: delay + rand(0.05, 0.3) }),
     );
   }
   const burst = (d, x, o) => shards.burst({ d, x, halfW: 1.5, halfL: 2, color: 0x7d7268, carX: x, speed: 0, big: true, ...o });
@@ -88,7 +88,11 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
         shakeAt(o.d, cfg.debrisLand.shake, cfg.debrisLand.reachM);
       } else if (e.type === 'smash') dust(e.d, e.x, cfg.smash.dust, { vd: e.speed * 0.85, size: 3.2, life: 0.8, opacity: 0.4 });
       else if (e.type === 'hit') dust(o.d, o.x, cfg.hit.dust, { vd: car.speed * 0.8, size: 2.4, life: 0.6, opacity: 0.35 });
-      else if (e.type === 'land') {
+      else if (e.type === 'takeoff') {
+        // 점프대 뒤에서 잇따라 터지는 폭발 (앞모습 카메라의 배경)
+        for (const b of cfg.jumpBlasts) explosion(game.course.jump.lip - b.backM, b.x, 2.5, 3, cfg.roadsideBlast, 1.25, b.delay);
+        addFlash(cfg.roadsideBlast.flash);
+      } else if (e.type === 'land') {
         // 착지: 차 양옆으로 갈라지는 물보라
         times(cfg.landing.splash, () => {
           const s = Math.random() < 0.5 ? -1 : 1;

@@ -88,6 +88,57 @@ const runUntil = (page, condition, maxSec = 150) =>
     },
     [condition, maxSec],
   );
+// 규칙을 조금씩 돌리며 화면도 그린다 (이어지는 입자가 나오게)
+async function roll(page, sec) {
+  for (let t = 0; t < sec; t += 0.05) {
+    await page.evaluate(() => window.__game.fastForward(0.05));
+    await frames(page, 1);
+  }
+}
+async function cinema(label, opt, tag) {
+  const { context, page } = await open(`${label} 연출`, opt, '?bot');
+  await page.click('#btn-start');
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  const fx = () => page.evaluate(() => ({ alive: window.__game.vfx.alive, shot: window.__game.director.shot, scale: window.__game.director.timeScale }));
+  await runUntil(page, 'car.distance > 1130');
+  await roll(page, 0.5);
+  await shot(page, `${tag}-20-ruins`);
+  await page.evaluate(() => window.__game.setTimeScale(0)); // shot은 찍은 뒤 시간을 다시 흐르게 한다
+  check(`${label}: 붕괴 거리에서 건물이 기울고 먼지가 난다`, (await page.evaluate(() => window.__game.leaning)) >= 3 && (await fx()).alive > 5, `기운 건물 ${await page.evaluate(() => window.__game.leaning)}채, 입자 ${(await fx()).alive}개`);
+  await runUntil(page, 'car.distance > 2000 && g.course.obstacles.some(o => o.type === "blast" && o.state === "blast")');
+  await roll(page, 0.15);
+  await shot(page, `${tag}-21-blast`);
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  check(`${label}: 폭발에서 불꽃과 연기가 난다`, (await fx()).alive > 20, `입자 ${(await fx()).alive}개`);
+  // 점프와 도착은 실제로 흘려 보내며 카메라가 켜졌다 꺼지는지 본다
+  const until = (test) => page.waitForFunction(new Function(`const s = window.__game.director.shot; const g = window.__game.game; return ${test};`), null, { polling: 'raf', timeout: 90000 });
+  await runUntil(page, 'car.distance > g.course.jump.lip - 20');
+  await page.evaluate(() => window.__game.setTimeScale(1));
+  await until('s && s.name === "jump" && s.t > 0.35');
+  const j = await fx();
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  await frames(page, 2);
+  await page.screenshot({ path: join(OUT, `${tag}-22-jump-camera.png`) });
+  await page.evaluate(() => window.__game.setTimeScale(1));
+  await until('!s && g.car.airborne || g.phase !== "running" || !g.car.airborne');
+  check(`${label}: 점프 때 슬로모션 앞모습 카메라, 착지 전에 추격 카메라로 돌아온다`, j.scale < 0.5 && (await state(page)).airborne);
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  await runUntil(page, 'car.distance > 4175');
+  await page.evaluate(() => window.__game.setTimeScale(1));
+  await until('s && s.name === "finish" && s.t > 0.7');
+  await page.evaluate(() => window.__game.setTimeScale(0));
+  // 느린 환경에서는 장면이 끝나기 전에 결과 화면이 뜨므로 찍는 동안만 가린다
+  await page.evaluate(() => (document.getElementById('result').style.visibility = 'hidden'));
+  await frames(page, 1);
+  await page.screenshot({ path: join(OUT, `${tag}-23-finish-camera.png`) });
+  await page.evaluate(() => (document.getElementById('result').style.visibility = ''));
+  check(`${label}: 도착하면 카메라가 차 앞으로 돈다`, (await state(page)).phase === 'finished');
+  await waitResult(page);
+  await page.click('#btn-retry');
+  await frames(page, 2);
+  check(`${label}: 다시 시작하면 연출이 모두 초기화된다`, (await fx()).shot === null && (await page.evaluate(() => document.body.dataset.cine)) === '');
+  await context.close();
+}
 // 멈춘 채로 몇 프레임 그린 뒤 찍는다 (카메라·잔상이 자리를 잡도록)
 async function shot(page, name, { freeze = true, settle = 2 } = {}) {
   if (freeze) await page.evaluate(() => (window.__game.setTimeScale(0), window.__game.settleCamera()));
@@ -317,6 +368,14 @@ const scenarios = {
       check(`${label}: "무적" 표시`, (await page.textContent('#boost-label')).includes('무적'));
       await context.close();
     }
+  },
+
+  // M3 연출: 건물 붕괴, 폭발 입자, 점프·도착 카메라 (PC 높음 + 폰 낮음)
+  async pcCinema() {
+    await cinema('PC', PC, 'pc');
+  },
+  async phoneCinema() {
+    await cinema('폰', PHONE, 'phone');
   },
 
   // 실패 3가지와 이어 하기
