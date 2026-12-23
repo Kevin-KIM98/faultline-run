@@ -1,6 +1,8 @@
 // 주행 화면 표시: 속도·기어·부스터·내구도·진행 막대·안내·결과 화면. 값이 바뀔 때만 화면을 건드린다.
 const $ = (id) => document.getElementById(id);
 
+const RPM_BARS = 24;
+
 export function createHud({ course } = {}) {
   const el = {
     hud: $('hud'),
@@ -27,8 +29,12 @@ export function createHud({ course } = {}) {
     toast: $('toast'),
     flash: $('hit-flash'),
     result: $('result'),
+    rpm: $('rpm'),
+    air: $('air'),
+    airNum: $('air-num'),
   };
-  const last = { speed: -1, gear: -1, boost: -1, state: '', drift: null, fps: -1, gap: -1, gapClass: '', remain: -1, dur: -1, car: -1, col: -1, notice: '' };
+  const last = { speed: -1, gear: -1, boost: -1, state: '', drift: null, fps: -1, gap: -1, gapClass: '', remain: -1, dur: -1, car: -1, col: -1, notice: '', rpm: -1, air: -1 };
+  for (let i = 0; i < RPM_BARS; i++) el.rpm.appendChild(document.createElement('i')).className = i >= RPM_BARS - 4 ? 'red' : '';
   let frames = 0;
   let fpsTime = 0;
   let toastTimer = 0;
@@ -73,6 +79,27 @@ export function createHud({ course } = {}) {
     },
     setSection(name) {
       el.section.textContent = name;
+    },
+    // ratio: 엔진 회전수 0~1
+    setRpm(ratio) {
+      const n = Math.round(ratio * RPM_BARS);
+      if (n === last.rpm) return;
+      for (let i = 0; i < RPM_BARS; i++) el.rpm.children[i].classList.toggle('on', i < n);
+      last.rpm = n;
+    },
+    // 뜬 뒤 날아간 거리 (땅에 있으면 null)
+    setAir(m) {
+      const v = m === null ? -1 : Math.max(0, Math.round(m));
+      if (v === last.air) return;
+      el.air.hidden = v < 0;
+      if (v >= 0) el.airNum.textContent = v;
+      last.air = v;
+    },
+    setSound(on) {
+      document.querySelectorAll('[data-sound]').forEach((b) => {
+        b.querySelector('b').textContent = on ? '켬' : '끔';
+        b.classList.toggle('on', on);
+      });
     },
     // rawDt: 실제 프레임 간격 (fps 표시용)
     update(dt, car, minActivatePct, game, rawDt = dt) {

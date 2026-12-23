@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#120c0a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <title>FAULTLINE RUN — M3 시험판</title>
+    <title>FAULTLINE RUN — M4 시험판</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="./src/style.css" />
     <script type="importmap">
@@ -26,10 +26,11 @@
     <!-- 주행 화면 표시 -->
     <div id="hud" hidden>
       <div class="hud-top-left">
-        <span class="badge">M3 시험판</span>
+        <span class="badge">M4 시험판</span>
         <span id="fps" class="fps">-- fps</span>
       </div>
       <div class="hud-top-right">
+        <button id="btn-sound" type="button" class="chip" data-sound>소리 <b>켬</b></button>
         <button id="btn-quality" type="button" class="chip">화질 <b id="quality-label">-</b></button>
         <button id="btn-full" type="button" class="chip" hidden>전체 화면</button>
         <button id="btn-restart" type="button" class="chip">다시</button>
@@ -54,7 +55,10 @@
       <div id="notice" class="notice" hidden></div>
       <div id="toast" class="toast"></div>
       <div id="hit-flash" class="hit-flash"></div>
+      <canvas id="minimap" class="minimap" aria-hidden="true"></canvas>
+      <div id="air" class="air" hidden><small>점프 거리</small><b id="air-num">0</b> m</div>
       <div class="hud-speed">
+        <div id="rpm" class="rpm" aria-hidden="true"></div>
         <div class="speed-row">
           <span id="gear" class="gear">1</span>
           <span id="speed" class="speed">0</span>
@@ -99,14 +103,14 @@
     <!-- 시작 화면 -->
     <div id="start" class="overlay">
       <div class="panel">
-        <p class="kicker">M3 시험판 · 코스 처음부터 끝까지</p>
+        <p class="kicker">M4 시험판 · 코스 처음부터 끝까지</p>
         <h1>FAULTLINE RUN</h1>
         <p class="lead" id="start-status">불러오는 중…</p>
         <div class="controls controls-pc">
           <span><kbd>←</kbd><kbd>→</kbd> 또는 마우스 끌기 조향</span>
           <span><kbd>↓</kbd> / <kbd>Space</kbd> 브레이크 · 드리프트</span>
           <span><kbd>Shift</kbd> 부스터 (켜진 동안 무적)</span>
-          <span><kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질</span>
+          <span><kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질 · <kbd>M</kbd> 소리</span>
         </div>
         <div class="controls controls-touch">
           <span><b>화면을 누른 채 좌우로</b> 움직여 조향</span>
@@ -118,6 +122,7 @@
           <span>화질</span>
           <button type="button" class="seg" data-quality="high">높음</button>
           <button type="button" class="seg" data-quality="low">낮음</button>
+          <button type="button" class="seg" data-sound>소리 <b>켬</b></button>
         </div>
         <button id="btn-start" type="button" class="start-btn" disabled>시작</button>
       </div>

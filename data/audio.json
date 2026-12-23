@@ -1,0 +1,17 @@
+{
+  "_comment": "소리 수치. 전부 코드로 합성한다 (음원 파일 없음). 크기는 0~1, 주파수는 Hz.",
+  "master": 0.8,
+  "engine": { "idleRpm": 1100, "redlineRpm": 8400, "shiftSec": 0.11, "revInRate": 14, "loopRpm": 3000, "pitch": 0.62, "volume": 0.095, "cruiseLoad": 0.4, "cruiseWander": 0.3, "airRevRpm": 900, "flutterRpm": 45 },
+  "wind": { "volume": 0.075, "fromHz": 300, "toHz": 1500 },
+  "wetRoad": { "volume": 0.04, "hz": 3800 },
+  "drift": { "volume": 0.3, "hz": 950 },
+  "jet": { "volume": 0.16, "hz": 700 },
+  "collapse": { "volume": 0.4, "nearM": 20, "farM": 260 },
+  "tunnel": { "reverb": 0.5, "city": 0.05, "sec": 1.6 },
+  "slowmo": { "lowpassHz": 700, "engineRate": 0.55 },
+  "maxVoices": 12,
+  "shots": {
+    "shift": 0.16, "boost": 0.5, "nearMiss": 0.42, "smash": 0.7, "hit": 0.75, "explosion": 0.85,
+    "debris": 0.6, "warn": 0.3, "takeoff": 0.4, "land": 0.65, "crumble": 0.5, "finish": 0.4, "fail": 0.6, "click": 0.22
+  }
+}

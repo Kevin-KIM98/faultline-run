@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 
 const SET = {
-  distance: 6.4,
-  height: 2.25,
+  distance: 5.7,
+  height: 2.15,
   lookAhead: 14,
   lookHeight: 0.9,
-  fovBase: 58,
-  fovSpeed: 14,
+  fovBase: 56,
+  fovSpeed: 12,
   fovBoost: 9,
   followX: 0.82, // 차의 좌우 이동을 얼마나 따라가나 (1이면 차가 늘 화면 가운데)
   lagX: 5.5,

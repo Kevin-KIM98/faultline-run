@@ -1,4 +1,4 @@
-// FAULTLINE RUN — M3 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
+// FAULTLINE RUN — M4 시험판 시작점: 부팅, 게임 루프, 화질 전환, 결과 화면
 import * as THREE from 'three';
 import { createGame, createBot } from './game.js';
 import { createCarModel } from './carModel.js';
@@ -16,11 +16,15 @@ import { createCineCamera } from './cineCamera.js';
 import { createDirector } from './director.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
+import { createMinimap } from './minimap.js';
+import { createEngine } from './engine.js';
+import { createAudio } from './audio.js';
 import { makeNoiseTexture, makeRandomTexture } from './shared.js';
 
 const STEP = 1 / 120; // 물리 계산 간격 (화면 주사율과 무관하게 같은 조작감)
 const STORE_KEY = 'faultline.quality';
 const BEST_KEY = 'faultline.best';
+const SOUND_KEY = 'faultline.sound';
 const statusEl = document.getElementById('start-status');
 const startBtn = document.getElementById('btn-start');
 
@@ -48,7 +52,7 @@ const store = {
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [carCfg, track, quality, courseCfg, controls, vfxCfg] = await Promise.all(['car', 'track', 'quality', 'course', 'controls', 'vfx'].map(loadJson));
+  const [carCfg, track, quality, courseCfg, controls, vfxCfg, audioCfg] = await Promise.all(['car', 'track', 'quality', 'course', 'controls', 'vfx', 'audio'].map(loadJson));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const params = new URLSearchParams(location.search);
@@ -101,6 +105,8 @@ async function boot() {
   const cine = createCineCamera(camera, vfxCfg.cine);
   const director = createDirector(vfxCfg.cine, course.jump, courseCfg.jump.gravityMs2);
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
+  const engine = createEngine(car, audioCfg.engine);
+  const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off' });
   const fx = createEffects({
     cfg: vfxCfg,
     vfx,
@@ -109,8 +115,10 @@ async function boot() {
     track,
     kick: chase.kick,
     ruins,
+    audio,
   });
   const hud = createHud({ course });
+  const minimap = createMinimap(document.getElementById('minimap'), { game, track });
 
   // ── 화질 적용 (실행 중에도 바꿀 수 있다)
   let q = quality.levels[qualityName];
@@ -148,6 +156,14 @@ async function boot() {
   });
   const toggleQuality = () => applyQuality(qualityName === 'high' ? 'low' : 'high');
   applyQuality(qualityName);
+  function toggleSound() {
+    audio.setMuted(!audio.muted);
+    store.set(SOUND_KEY, audio.muted ? 'off' : 'on');
+    hud.setSound(!audio.muted);
+    audio.click();
+  }
+  hud.setSound(!audio.muted);
+  document.querySelectorAll('[data-sound]').forEach((b) => b.addEventListener('click', toggleSound));
   addEventListener('resize', layout);
   addEventListener('orientationchange', () => setTimeout(layout, 250));
 
@@ -187,6 +203,7 @@ async function boot() {
     chase.snap(car);
     fx.reset();
     director.reset();
+    engine.reset();
     hud.hideResult();
   }
   function restart() {
@@ -248,7 +265,7 @@ async function boot() {
     }
   }
 
-  const input = createInput({ onRestart: restart, onQuality: toggleQuality, controls });
+  const input = createInput({ onRestart: restart, onQuality: toggleQuality, onMute: toggleSound, controls });
   document.getElementById('btn-quality').addEventListener('click', toggleQuality);
   document.getElementById('btn-restart').addEventListener('click', restart);
   document.getElementById('btn-retry').addEventListener('click', restart);
@@ -277,6 +294,8 @@ async function boot() {
     document.getElementById('start').hidden = true;
     hud.show(isMobile || params.has('touch'));
     started = true;
+    audio.start();
+    audio.click();
     restart();
   });
 
@@ -292,6 +311,7 @@ async function boot() {
   function handleEvents() {
     for (const e of game.drainEvents()) {
       fx.onEvent(e);
+      audio.onEvent(e);
       director.onEvent(e, car.speed);
       if (e.type === 'section') {
         const s = courseCfg.sections[e.index];
@@ -316,7 +336,10 @@ async function boot() {
     vfx.advance(dt);
     const cmd = botOn ? bot() : input.read();
     const before = car.distance;
+    const wasBoosting = car.boosting;
     game.update(dt, cmd);
+    if (engine.update(dt) === 1) audio.shift();
+    if (car.boosting && !wasBoosting) audio.boost();
     heading += course.curvatureAt(before) * (car.distance - before);
     if (car.speedKmh > topKmh && game.phase === 'running') topKmh = car.speedKmh;
   }
@@ -418,6 +441,10 @@ async function boot() {
     else aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
     post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
 
+    audio.update(director.timeScale);
+    hud.setRpm(engine.ratio);
+    hud.setAir(car.airborne && car.y > 0 ? d - course.jump.lip : null);
+    minimap.update(dt);
     hud.update(dt, car, carCfg.boost.minActivatePct, game, rawDt);
     frameCount++;
   }
@@ -427,6 +454,7 @@ async function boot() {
 
   statusEl.textContent = '무너지는 도시를 따돌리고 4.2km 앞 터널로 탈출하세요. 차는 스스로 달립니다.';
   startBtn.disabled = false;
+  setTimeout(() => audio.prepare(), 300);
 
   // 점검·캡처용 (게임 진행에는 쓰지 않는다)
   window.__game = {
@@ -469,6 +497,7 @@ async function boot() {
       chase.snap(car);
       fx.reset();
       director.reset();
+      engine.reset();
     },
     // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)
     settleCamera() {
@@ -478,6 +507,8 @@ async function boot() {
     scene,
     vfx,
     director,
+    audio,
+    engine,
     // 지금 기울어져 있는 길가 건물 수
     get leaning() {
       return [...ruins.values()].filter((r) => Math.abs(r.d - car.distance) < 300 && leanAt(r, car.distance) > 0.05).length;

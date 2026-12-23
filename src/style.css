@@ -684,7 +684,86 @@ body[data-cine='finish'] #cine-bars::after {
 body[data-cine='jump'] #toast,
 body[data-cine='jump'] #notice,
 body[data-cine='jump'] .hud-speed,
+body[data-cine='jump'] .minimap,
+body[data-cine='finish'] .minimap,
 body[data-cine='finish'] .hud-speed,
 body[data-cine='finish'] #touch {
   opacity: 0;
+}
+
+/* ── M4: RPM 막대, 미니맵, 점프 거리 ───────────────── */
+.rpm {
+  display: flex;
+  gap: 2px;
+  height: clamp(7px, 1.7vh, 11px);
+  margin-bottom: 2px;
+  transform: skewX(-14deg);
+}
+.rpm i {
+  flex: 1;
+  background: rgba(255, 240, 215, 0.2);
+}
+.rpm i.on {
+  background: #fff1d6;
+}
+.rpm i.red.on {
+  background: #ff5a2a;
+}
+.gear {
+  border: 0;
+  border-radius: 4px;
+  background: #ffc21a;
+  color: #1a120c;
+}
+.minimap {
+  position: absolute;
+  left: var(--pad-x);
+  bottom: max(16px, env(safe-area-inset-bottom));
+  width: 104px;
+  height: 172px;
+  border-radius: 10px;
+  background: rgba(18, 12, 10, 0.5);
+  border: 1px solid rgba(255, 220, 170, 0.22);
+}
+/* 폰: 왼손이 화면 왼쪽 아래를 쓰므로 내구도 아래에 작게 둔다 */
+@media (pointer: coarse) {
+  .minimap {
+    top: calc(84px + env(safe-area-inset-top));
+    bottom: auto;
+    width: 62px;
+    height: min(118px, 30vh);
+  }
+  /* 진행 막대와 겹치지 않게 소리 버튼은 아랫줄로 */
+  #btn-sound {
+    position: absolute;
+    top: 42px;
+    right: 0;
+  }
+}
+.air {
+  position: absolute;
+  top: 19%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffd23c;
+  font-size: clamp(16px, 3vw, 28px);
+  font-weight: 800;
+  font-style: italic;
+  text-align: center;
+  white-space: nowrap;
+}
+.air b {
+  font-size: 1.7em;
+  font-variant-numeric: tabular-nums;
+}
+.air small {
+  display: block;
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #ffe9c8;
+}
+.seg b {
+  font-weight: 700;
 }

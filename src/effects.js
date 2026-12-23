@@ -6,7 +6,7 @@ const DARK = [0.1, 0.085, 0.08];
 const WATER = [0.95, 0.8, 0.66];
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
+export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audio }) {
   const car = game.car;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
   const edge = roadHalf + track.sidewalkWidthM;
@@ -91,6 +91,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
       else if (e.type === 'takeoff') {
         // 점프대 뒤에서 잇따라 터지는 폭발 (앞모습 카메라의 배경)
         for (const b of cfg.jumpBlasts) explosion(game.course.jump.lip - b.backM, b.x, 2.5, 3, cfg.roadsideBlast, 1.25, b.delay);
+        audio.roadsideBlast(game.course.jump.lip - 14, 0, 0.05);
         addFlash(cfg.roadsideBlast.flash);
       } else if (e.type === 'land') {
         // 착지: 차 양옆으로 갈라지는 물보라
@@ -122,6 +123,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
           explosion(at, x, 1.5, 2, rb, 0.75);
           burst(at, x, { amount: 0.5 });
           addFlash(rb.flash);
+          audio.roadsideBlast(at, x);
           kick(rb.shake * calm);
         });
         // 기울어지는 건물: 밑동에서 먼지가 터지고, 넘어오면서 조각이 떨어진다 (길 가운데로는 오지 않는다)
@@ -135,6 +137,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
             toppled.set(r, 1);
             dust(r.d, x, cfg.ruins.dust, { spreadX: 1.2, spreadD: r.depth / 2, size: 6, up: 4, life: 2.2 });
             shakeAt(r.d, 0.35, 300);
+            audio.toppled(r.d, x);
           } else if (step === 1 && p > 0.45) {
             toppled.set(r, 2);
             const y = Math.min(r.h, 24);
@@ -154,6 +157,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
             // 바다로 떨어진 도로 조각이 물기둥을 일으킨다
             times(cc.splash, () => vfx.spawn({ x: edge + rand(2, 9), y: -4, d: o.d + rand(-8, 8), vx: rand(-1, 2), vy: rand(9, 19), life: rand(0.9, 1.6), from: 1.5, to: rand(4, 7), opacity: 0.65, drag: 0.7, rise: -9, color: WATER, delay: rand(0, 0.25) }));
             shakeAt(o.d, cc.shake, 160);
+            audio.crumble(o.d, o.x);
           }
         }
         // 붕괴가 바짝 쫓아오면 양옆으로 먼지가 앞질러 간다

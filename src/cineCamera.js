@@ -22,8 +22,8 @@ export function createCineCamera(camera, cfg) {
         const c = cfg.finish;
         const e = shot.t * shot.t * (3 - 2 * shot.t);
         const a = e * c.turnDeg * (Math.PI / 180) * (car.x > 0 ? -1 : 1);
-        const dist = 7.3 + (c.distanceM - 7.3) * e;
-        camera.position.set(car.x + Math.sin(a) * dist, 2.3 + (c.heightM - 2.3) * e, carZ + Math.cos(a) * dist);
+        const dist = 6.6 + (c.distanceM - 6.6) * e;
+        camera.position.set(car.x + Math.sin(a) * dist, 2.15 + (c.heightM - 2.15) * e, carZ + Math.cos(a) * dist);
         look.set(car.x, 0.8 + (1 - e) * 0.1, carZ - 14 * (1 - e));
         camera.up.set(0, 1, 0);
         camera.lookAt(look);
