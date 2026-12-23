@@ -25,7 +25,8 @@
     "small": { "speedLossPct": 25, "damage": 10 },
     "big": { "speedLossPct": 70, "damage": 35 },
     "headOnOverlapM": 0.5,
-    "invulnerableSec": 0.6
+    "invulnerableSec": 0.6,
+    "boostGraceSec": 0.4
   },
   "nearMiss": { "maxGapM": 0.9, "minSpeedKmh": 100 },
   "jump": {
@@ -52,11 +53,11 @@
   "traffic": { "speedKmh": 90, "activateM": 220 },
   "falling": { "triggerM": 170, "fallSec": 0.9, "solidAfter": 0.6, "heightM": 28 },
   "shapes": {
-    "traffic": { "cls": "big", "halfW": 0.95, "halfL": 2.2 },
-    "debris_small": { "cls": "small", "halfW": 0.7, "halfL": 0.7 },
+    "traffic": { "cls": "big", "breakable": true, "halfW": 0.95, "halfL": 2.2 },
+    "debris_small": { "cls": "small", "breakable": true, "halfW": 0.7, "halfL": 0.7 },
     "crack": { "cls": "small", "halfW": 1.2, "halfL": 1.5 },
-    "debris_big": { "cls": "big", "halfW": 1.5, "halfL": 1.5 },
-    "falling": { "cls": "big", "halfW": 1.5, "halfL": 1.5 },
+    "debris_big": { "cls": "big", "breakable": true, "halfW": 1.5, "halfL": 1.5 },
+    "falling": { "cls": "big", "breakable": true, "halfW": 1.5, "halfL": 1.5 },
     "hole": { "cls": "big", "halfW": 1.65, "halfL": 9 },
     "blast": { "cls": "big", "halfW": 0, "halfL": 7 }
   },

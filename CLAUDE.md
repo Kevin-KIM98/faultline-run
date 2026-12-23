@@ -32,6 +32,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/carModel.js` | 코드로 만든 임시 차 |
 | `src/world.js` | 하늘, 건물, 가로등, 간판, 보도 (300m 구간 × 4) |
 | `src/road.js` | 젖은 노면. 높음 = 거울 카메라 실시간 반사, 낮음 = 계산식 반사 |
+| `src/shards.js` | 부스터로 부술 때 튀는 조각·불꽃 |
 | `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라, 후처리, 추격 카메라 |
 | `src/dragSteer.js` | 화면을 누른 채 좌우로 끄는 조향 계산 (감도는 `data/controls.json`). three.js 없음 |
 | `src/input.js`, `src/hud.js`, `src/shared.js` | 입력, 화면 표시, 공용 셰이더·텍스처 |

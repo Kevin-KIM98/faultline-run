@@ -12,7 +12,9 @@
       "motionBlurSamples": 12,
       "bloom": true,
       "speedLines": false,
-      "sprayMax": 4000
+      "sprayMax": 4000,
+      "shardMax": 260,
+      "shardsPerSmash": 30
     },
     "low": {
       "label": "낮음",
@@ -24,7 +26,9 @@
       "motionBlurSamples": 0,
       "bloom": false,
       "speedLines": true,
-      "sprayMax": 600
+      "sprayMax": 600,
+      "shardMax": 90,
+      "shardsPerSmash": 14
     }
   }
 }

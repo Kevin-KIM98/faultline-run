@@ -250,3 +250,72 @@ test('이어 하기: 4구간 이후 실패하면 4구간 직전부터, 기록 �
   for (let i = 0; i < 120 / DT && g.phase === 'running'; i++) g.update(DT, bot());
   assert.equal(g.phase, 'finished', `이어 하기 후 실패: ${g.failReason} @${g.car.distance.toFixed(0)}m`);
 });
+
+function meet(type, { boosting, kmh = 280 }) {
+  const g = newGame(noObstacles);
+  g.start();
+  g.car.speed = kmh * KMH;
+  g.car.distance = 500;
+  g.collapseD = 380;
+  if (boosting) {
+    g.car.boostPct = 100;
+    g.car.boosting = true;
+  }
+  const shape = courseCfg.shapes[type];
+  const state = type === 'blast' ? 'blast' : type === 'falling' ? 'landed' : 'idle';
+  g.course.obstacles.push({ id: 999, type, cls: shape.cls, d: 512, d0: 512, x: 0, y: 0, halfW: shape.halfW || 3, halfL: shape.halfL, state, timer: 0, hit: false, passed: false, gone: false });
+  const before = g.car.speed;
+  for (let i = 0; i < 40; i++) g.update(DT, idle);
+  return { g, o: g.course.obstacles.at(-1), before };
+}
+
+test('부스터 무적: 차량·잔해는 부수고, 균열·구덩이·폭발은 피해 없이 지나간다', () => {
+  for (const type of Object.keys(courseCfg.shapes)) {
+    const { g, o, before } = meet(type, { boosting: true });
+    assert.equal(g.durability, 100, `${type} 내구도`);
+    assert.ok(g.car.speed >= before, `${type} 속도가 줄었다`);
+    assert.equal(g.stats.hits, 0, type);
+    const breakable = ['traffic', 'debris_small', 'debris_big', 'falling'].includes(type);
+    assert.equal(o.gone, breakable, `${type} 파괴 여부`);
+    assert.equal(g.stats.smashed, breakable ? 1 : 0, type);
+    // 부스터가 없으면 똑같은 상황에서 다친다
+    assert.ok(meet(type, { boosting: false }).g.durability < 100, `${type} 부스터 없이도 무사`);
+  }
+});
+
+test('부스터 무적은 꺼진 뒤 0.4초까지만 이어진다', () => {
+  const g = newGame(noObstacles);
+  g.start();
+  g.car.distance = 500;
+  g.collapseD = 300;
+  g.car.speed = 280 * KMH;
+  g.car.boostPct = 1;
+  g.car.boosting = true;
+  let after = 0;
+  for (let i = 0; i < 240; i++) {
+    g.update(DT, idle);
+    if (!g.car.boosting && g.invincible) after += DT;
+  }
+  assert.equal(g.invincible, false);
+  assert.ok(Math.abs(after - courseCfg.collision.boostGraceSec) < 0.03, `${after.toFixed(2)}초`);
+});
+
+test('부스터 중이라도 붕괴에 잡히거나 추락하면 실패', () => {
+  const g = newGame(noObstacles);
+  g.start();
+  g.car.distance = 500;
+  g.collapseD = 499;
+  g.car.boostPct = 100;
+  g.car.boosting = true;
+  g.update(DT, idle);
+  assert.equal(g.failReason, 'caught');
+  const f = newGame(noObstacles);
+  f.start();
+  f.car.distance = f.course.jump.lip - 1;
+  f.collapseD = f.car.distance - 150;
+  f.car.speed = 120 * KMH;
+  f.car.boostPct = 100;
+  f.car.boosting = true;
+  for (let i = 0; i < 6 / DT && f.phase === 'running'; i++) f.update(DT, idle);
+  assert.equal(f.failReason, 'fall');
+});

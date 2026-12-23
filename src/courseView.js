@@ -203,7 +203,8 @@ export function createCourseView({ scene, shared, track, game }) {
 
   // ── 장애물
   const concrete = [propMaterial(shared, 0x9a9085, 0.05), propMaterial(shared, 0x857c72, 0.05), propMaterial(shared, 0xa59a8c, 0.05)];
-  const carPaint = [0x6a7078, 0x7a2a26, 0x2a3c5c, 0xb0aa9e, 0x3a3a3e].map((c) => propMaterial(shared, c, 0.55));
+  const paintColors = [0x6a7078, 0x7a2a26, 0x2a3c5c, 0xb0aa9e, 0x3a3a3e];
+  const carPaint = paintColors.map((c) => propMaterial(shared, c, 0.55));
   const glassMat = propMaterial(shared, 0x0c0e12, 0.9);
   const tailMat = emitMaterial(shared, new THREE.Color(3.0, 0.22, 0.1));
   const darkDecal = propMaterial(shared, 0x020203, 0.0, { offset: true });
@@ -317,6 +318,8 @@ export function createCourseView({ scene, shared, track, game }) {
   return {
     followers,
     wall,
+    // 부서질 때 튀는 조각의 색
+    shardColor: (o) => (o.type === 'traffic' ? paintColors[o.id % paintColors.length] : 0x9a9085),
     // base: 되감기 기준 거리 (차의 화면 z = -(거리 - base))
     // wallAdvance: 따라잡힌 뒤 먼지 벽이 화면을 덮도록 더 밀어 넣는 거리
     update(base, time, viewDistance, wallAdvance = 0) {

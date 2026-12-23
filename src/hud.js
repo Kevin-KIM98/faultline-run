@@ -89,7 +89,7 @@ export function createHud({ course } = {}) {
       if (state !== last.state) {
         el.boost.classList.toggle('active', state === 'active');
         el.boost.classList.toggle('ready', state === 'ready');
-        el.boostLabel.textContent = state === 'active' ? '부스터!' : state === 'ready' ? '부스터 준비' : '충전 중';
+        el.boostLabel.textContent = state === 'active' ? '부스터 · 무적!' : state === 'ready' ? '부스터 준비' : '충전 중';
         last.state = state;
       }
       if (car.drifting !== last.drift) {

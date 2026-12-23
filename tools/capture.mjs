@@ -290,6 +290,35 @@ const scenarios = {
     await portrait.context.close();
   },
 
+  // 부스터 무적: 앞의 장애물을 실제로 들이받아 부순다 (PC 높음 + 폰 낮음)
+  async smash() {
+    for (const [label, opt, name] of [['PC', PC, 'pc-15-smash'], ['폰', PHONE, 'phone-10-smash']]) {
+      const { context, page } = await open(`${label} 파괴`, opt);
+      await page.click('#btn-start');
+      await page.evaluate(() => {
+        const G = window.__game;
+        const g = G.game;
+        G.setTimeScale(0);
+        // 붕괴 거리의 큰 잔해 바로 앞, 같은 차선에서 부스터를 켠다
+        const o = g.course.obstacles.find((o) => o.type === 'debris_big');
+        G.warp(o.d - 60, 280);
+        g.car.x = o.x;
+        g.car.boostPct = 100;
+      });
+      await page.keyboard.down('ShiftLeft');
+      const hit = await runUntil(page, 'g.stats.smashed > 0', 3);
+      await page.keyboard.up('ShiftLeft');
+      const s = await state(page);
+      check(`${label}: 부스터 중 충돌하면 부수고 지나간다`, hit && s.durability === 100 && s.hits === 0 && s.kmh > 280, `${s.kmh.toFixed(0)}km/h, 내구도 ${s.durability}`);
+      // 조각이 흩어진 순간까지 조금 진행시킨 뒤 찍는다
+      await page.evaluate(() => window.__game.setTimeScale(0.6));
+      await frames(page, 3);
+      await shot(page, name);
+      check(`${label}: "무적" 표시`, (await page.textContent('#boost-label')).includes('무적'));
+      await context.close();
+    }
+  },
+
   // 실패 3가지와 이어 하기
   async failures() {
     const { context, page } = await open('실패', PC, '?q=low');

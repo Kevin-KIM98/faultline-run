@@ -27,8 +27,9 @@ export function createGame({ carCfg, track, courseCfg }) {
     falling: false,
     takeoffD: 0,
     invulnerable: 0,
+    boostGrace: 0, // 부스터가 꺼진 뒤에도 잠깐 남는 무적 시간
     checkpoint: null,
-    stats: { jumpDistance: 0, hits: 0, nearMisses: 0 },
+    stats: { jumpDistance: 0, hits: 0, nearMisses: 0, smashed: 0 },
     events: [],
 
     get gap() {
@@ -40,6 +41,10 @@ export function createGame({ carCfg, track, courseCfg }) {
     get canContinue() {
       return game.phase === 'failed' && car.distance >= continueFromM && !!game.checkpoint;
     },
+    // 부스터 무적: 켜진 동안 + 꺼진 직후 잠깐
+    get invincible() {
+      return car.boosting || game.boostGrace > 0;
+    },
     // 붕괴가 얼마나 가까운가 (0 = 여유, 1 = 바로 뒤)
     get danger() {
       return Math.max(0, Math.min(1, 1 - game.gap / cc.dangerGapM));
@@ -48,8 +53,8 @@ export function createGame({ carCfg, track, courseCfg }) {
     start() {
       car.reset();
       course.reset();
-      Object.assign(game, { phase: 'running', time: 0, durability: courseCfg.durability, collapseD: -cc.startGapM, collapseKmh: cc.baseKmh, failReason: null, continued: false, sectionIndex: 0, stars: 0, falling: false, invulnerable: 0, checkpoint: null });
-      game.stats = { jumpDistance: 0, hits: 0, nearMisses: 0 };
+      Object.assign(game, { phase: 'running', time: 0, durability: courseCfg.durability, collapseD: -cc.startGapM, collapseKmh: cc.baseKmh, failReason: null, continued: false, sectionIndex: 0, stars: 0, falling: false, invulnerable: 0, boostGrace: 0, checkpoint: null });
+      game.stats = { jumpDistance: 0, hits: 0, nearMisses: 0, smashed: 0 };
       game.events = [{ type: 'section', index: 0 }];
     },
 
@@ -64,7 +69,7 @@ export function createGame({ carCfg, track, courseCfg }) {
       car.speed = ck.speedKmh * KMH;
       car.boostPct = cp.boostPct;
       for (const o of course.obstacles) if (o.d0 < ck.atM) o.gone = true;
-      Object.assign(game, { phase: 'running', time: cp.time, durability: Math.max(cp.durability, ck.minDurability), collapseD: ck.atM - cc.startGapM, collapseKmh: cc.baseKmh, failReason: null, continued: true, sectionIndex: course.sectionIndexAt(ck.atM), stars: 0, falling: false, invulnerable: 0 });
+      Object.assign(game, { phase: 'running', time: cp.time, durability: Math.max(cp.durability, ck.minDurability), collapseD: ck.atM - cc.startGapM, collapseKmh: cc.baseKmh, failReason: null, continued: true, sectionIndex: course.sectionIndexAt(ck.atM), stars: 0, falling: false, invulnerable: 0, boostGrace: 0 });
       game.stats = { ...cp.stats };
       game.events = [{ type: 'section', index: game.sectionIndex }];
       return true;
@@ -90,6 +95,16 @@ export function createGame({ carCfg, track, courseCfg }) {
       game.stats.hits++;
       game.events.push({ type: 'hit', cls, damage: c.damage, obstacle: o });
       if (game.durability <= 0) game.fail('wrecked');
+    },
+
+    // 무적 상태로 부딪힘: 부술 수 있는 것은 부수고, 균열·구덩이·폭발은 피해 없이 지나간다
+    smash(o) {
+      o.hit = true;
+      if (!courseCfg.shapes[o.type].breakable) return;
+      o.gone = true;
+      car.impact = Math.max(car.impact, o.cls === 'big' ? 0.5 : 0.25);
+      game.stats.smashed++;
+      game.events.push({ type: 'smash', obstacle: o, d: o.d, x: o.x, carX: car.x, speed: car.speed });
     },
 
     update(dt, input) {
@@ -119,6 +134,8 @@ export function createGame({ carCfg, track, courseCfg }) {
       car.update(dt, { steer: input.steer, brake: input.brake, boost: input.boost, push });
       game.time += dt;
       if (game.invulnerable > 0) game.invulnerable -= dt;
+      if (car.boosting) game.boostGrace = courseCfg.collision.boostGraceSec;
+      else if (game.boostGrace > 0) game.boostGrace -= dt;
 
       // ── 점프대와 끊긴 도로
       const jump = course.jump;
@@ -218,9 +235,14 @@ export function createGame({ carCfg, track, courseCfg }) {
 
         const reachL = carHalfL + o.halfL;
         const overlapW = carHalfW + o.halfW - Math.abs(car.x - o.x);
-        if (!car.airborne && game.invulnerable <= 0 && isSolid(o, courseCfg) && Math.abs(rel) < reachL && overlapW > 0) {
-          game.hit(o, overlapW);
-          if (game.phase !== 'running') return;
+        if (!car.airborne && isSolid(o, courseCfg) && Math.abs(rel) < reachL && overlapW > 0) {
+          if (game.invincible) {
+            game.smash(o);
+            if (o.gone) continue;
+          } else if (game.invulnerable <= 0) {
+            game.hit(o, overlapW);
+            if (game.phase !== 'running') return;
+          }
         }
         // 지나친 순간: 부딪히지 않고 바짝 붙어 지나갔으면 부스터 충전
         if (!o.passed && rel < -reachL) {

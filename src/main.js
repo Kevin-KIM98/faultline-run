@@ -6,6 +6,7 @@ import { createWorld } from './world.js';
 import { createRoad } from './road.js';
 import { createCourseView } from './courseView.js';
 import { createSpray } from './spray.js';
+import { createShards } from './shards.js';
 import { createPost } from './post.js';
 import { createChaseCamera } from './chaseCamera.js';
 import { createInput } from './input.js';
@@ -85,6 +86,7 @@ async function boot() {
   scene.add(model.root);
   const maxSpray = Math.max(...Object.values(quality.levels).map((l) => l.sprayMax));
   const spray = createSpray(scene, maxSpray, shared);
+  const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
   const chase = createChaseCamera(camera);
   const hud = createHud({ course });
 
@@ -112,6 +114,7 @@ async function boot() {
     post.build(q, innerWidth, innerHeight, pr);
     road.setRealtime(q.reflection === 'realtime');
     spray.setMax(q.sprayMax);
+    shards.setQuality(q);
     layout();
     hud.setQualityLabel(q.label);
   }
@@ -147,6 +150,7 @@ async function boot() {
   let wallAdvance = 0;
   let topKmh = 0;
   let timeScale = 1;
+  let combo = 0; // 한 번의 부스터로 연달아 부순 수
 
   function resetView() {
     base = Math.floor(car.distance / L) * L;
@@ -155,6 +159,7 @@ async function boot() {
     endTimer = 0;
     wallAdvance = 0;
     spray.clear();
+    shards.clear();
     chase.snap(car);
     hud.hideResult();
   }
@@ -258,8 +263,13 @@ async function boot() {
       } else if (e.type === 'hit') {
         hud.flash();
         hud.toast(`충돌! 내구도 -${e.damage}`, 'bad');
+      } else if (e.type === 'smash') {
+        const o = e.obstacle;
+        shards.burst({ x: e.x, z: -(e.d - base), halfW: o.halfW, halfL: o.halfL, color: view.shardColor(o), carX: e.carX, speed: e.speed, big: o.cls === 'big' });
+        combo++;
+        hud.toast(combo > 1 ? `파괴! ×${combo}` : '파괴!', 'good');
       } else if (e.type === 'nearMiss') hud.toast(`아슬아슬! 부스터 +${carCfg.boost.nearMissChargePct}%`, 'good');
-      else if (e.type === 'blastWarn') hud.toast('폭발 예고! 붉은 차선을 비우세요', 'bad', 1.1);
+      else if (e.type === 'blastWarn' && !game.invincible) hud.toast('폭발 예고! 붉은 차선을 비우세요', 'bad', 1.1);
       else if (e.type === 'takeoff') hud.toast('점프!', '', 1.0);
       else if (e.type === 'land') hud.toast(`착지 · ${Math.round(e.distance)}m`, 'good');
       else if (e.type === 'finish' || e.type === 'fail') endTimer = e.type === 'finish' ? 1.3 : 1.1;
@@ -315,6 +325,7 @@ async function boot() {
       base += L;
       local -= L;
       spray.shiftZ(L);
+      shards.shiftZ(L);
     }
     const carZ = -local;
 
@@ -326,6 +337,8 @@ async function boot() {
     const sh = Math.sin(heading);
     shared.uSunDir.value.set(sunBase.x * ch + sunBase.z * sh, sunBase.y, -sunBase.x * sh + sunBase.z * ch);
 
+    if (!game.invincible) combo = 0;
+    shards.update(dt * timeScale);
     const danger = game.phase === 'running' ? game.danger : 0;
     model.root.position.z = carZ;
     model.update(dt, car, time);
@@ -402,6 +415,7 @@ async function boot() {
       heading = 0;
       for (let s = 0; s < distance; s += 5) heading += course.curvatureAt(s) * 5;
       spray.clear();
+      shards.clear();
       chase.snap(car);
     },
     // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)

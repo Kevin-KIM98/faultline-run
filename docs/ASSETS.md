@@ -13,6 +13,7 @@
 | spray | 입자 | 점 입자 (`src/spray.js`) | 자리표시 | M3 |
 | traffic_car | 3D | 상자 2개 + 후미등 (`src/courseView.js`, 특정 차종을 닮지 않은 상자형) | 자리표시 | M4 |
 | debris_small, debris_big | 3D | 12면체·상자 | 자리표시 | M3 (조각난 잔해) |
+| shards | 입자 | 상자 조각 + 빛나는 불꽃 (`src/shards.js`) | 자리표시 | M3 |
 | road_crack, road_hole | 무늬 | 검은 판 + 빛나는 선 | 자리표시 | M3 |
 | blast_warning, blast_fire | 효과 | 붉은 바닥·빛기둥, 빛나는 공 | 자리표시 | M3 (불꽃·연기) |
 | collapse_wall | 효과 | 차 뒤를 쫓는 어두운 먼지 상자 | 자리표시 | M3 (무너지는 건물·먼지) |
