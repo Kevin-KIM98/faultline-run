@@ -1,11 +1,12 @@
 // 언제 어떤 연출을 내보낼지: 폭발, 잔해 먼지, 충돌, 착지 물보라, 해안 붕괴, 추격 먼지, 터널 먼지.
 // 게임 규칙은 읽기만 한다. 수치는 data/vfx.json.
+import { leanAt } from './ruins.js';
 const DUST = [0.42, 0.33, 0.25];
 const DARK = [0.1, 0.085, 0.08];
 const WATER = [0.95, 0.8, 0.66];
 const rand = (a, b) => a + Math.random() * (b - a);
 
-export function createEffects({ cfg, vfx, shards, game, track, kick }) {
+export function createEffects({ cfg, vfx, shards, game, track, kick, ruins }) {
   const car = game.car;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
   const edge = roadHalf + track.sidewalkWidthM;
@@ -14,6 +15,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick }) {
   let prevD = 0;
   const carry = {};
   const crumbled = new Set();
+  const toppled = new Map(); // 기울어지는 중인 건물 → 어디까지 연출했나 (1: 밑동 먼지, 2: 조각)
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.25 : 1; // 움직임 줄이기 설정을 켠 기기
 
   const times = (n, fn) => {
@@ -69,6 +71,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick }) {
     reset() {
       vfx.clear();
       crumbled.clear();
+      toppled.clear();
       flash = 0;
       prevD = car.distance;
     },
@@ -117,6 +120,24 @@ export function createEffects({ cfg, vfx, shards, game, track, kick }) {
           addFlash(rb.flash);
           kick(rb.shake * calm);
         });
+        // 기울어지는 건물: 밑동에서 먼지가 터지고, 넘어오면서 조각이 떨어진다 (길 가운데로는 오지 않는다)
+        for (const r of ruins.values()) {
+          const rel = r.d - d;
+          if (rel < 10 || rel > r.startM) continue;
+          const p = leanAt(r, d);
+          const step = toppled.get(r) || 0;
+          const x = r.side * edge;
+          if (step < 1 && p > 0.02) {
+            toppled.set(r, 1);
+            dust(r.d, x, cfg.ruins.dust, { spreadX: 1.2, spreadD: r.depth / 2, size: 6, up: 4, life: 2.2 });
+            shakeAt(r.d, 0.35, 300);
+          } else if (step === 1 && p > 0.45) {
+            toppled.set(r, 2);
+            const y = Math.min(r.h, 24);
+            dust(r.d, r.side * (edge - 1), cfg.ruins.dust * 0.7, { spreadX: 2, spreadD: r.depth / 2, size: 6, up: 1, life: 1.8, y: y * 0.5 });
+            burst(r.d, r.side * (edge - 2), { halfW: 1.6, halfL: r.depth / 2, y: [y * 0.4, y], amount: 0.8, carX: 0 });
+          }
+        }
         // 떨어지는 잔해의 먼지 꼬리, 해안도로 붕괴
         const cc = cfg.coastCrumble;
         for (const o of game.course.obstacles) {

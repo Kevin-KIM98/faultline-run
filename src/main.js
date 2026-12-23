@@ -9,6 +9,7 @@ import { createSpray } from './spray.js';
 import { createShards } from './shards.js';
 import { createVfx } from './vfx.js';
 import { createEffects } from './effects.js';
+import { planRuins, leanAt } from './ruins.js';
 import { createPost } from './post.js';
 import { createChaseCamera } from './chaseCamera.js';
 import { createInput } from './input.js';
@@ -82,7 +83,12 @@ async function boot() {
   const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges });
   const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges });
   scene.add(road.mesh);
-  const view = createCourseView({ scene, shared, track, game });
+  const view = createCourseView({ scene, shared, track, game, billowCount: vfxCfg.wall.billows });
+  const ruins = planRuins(vfxCfg.ruins, world.front, track.loopLengthM, ranges.cityEnd);
+  const leanOf = (k, i) => {
+    const r = ruins.get(`${k}:${i}`);
+    return r ? r.angle * leanAt(r, car.distance) : 0;
+  };
 
   const model = createCarModel(carCfg);
   scene.add(model.root);
@@ -98,6 +104,7 @@ async function boot() {
     game,
     track,
     kick: chase.kick,
+    ruins,
   });
   const hud = createHud({ course });
 
@@ -376,6 +383,7 @@ async function boot() {
     if (!onRoad) model.shadow.visible = false;
     chase.update(dt, car, carZ, time, danger);
     world.follow(carZ);
+    world.updateLeans(base, leanOf);
     road.follow(car.x, carZ, car.braking ? 1 : 0);
     view.update(base, time, track.viewDistanceM, wallAdvance);
 

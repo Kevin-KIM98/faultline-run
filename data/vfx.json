@@ -11,5 +11,14 @@
   "coastCrumble": { "aheadM": 105, "dust": 14, "splash": 14, "shake": 0.35 },
   "danger": { "perSec": 46 },
   "damagedCar": { "belowDurability": 40, "perSec": 14 },
-  "tunnelDust": { "perSec": 60 }
+  "tunnelDust": { "perSec": 60 },
+  "ruins": {
+    "seed": 77, "maxAngle": 0.42, "reachM": 15, "startM": 260, "startSpreadM": 70, "endM": 45, "minGapM": 40, "dust": 18,
+    "zones": [
+      { "fromM": 380, "toM": 900, "chance": 0.22 },
+      { "fromM": 900, "toM": 1900, "chance": 0.75 },
+      { "fromM": 1900, "toM": 2620, "chance": 0.4 }
+    ]
+  },
+  "wall": { "billows": 64, "dustPerSec": 40 }
 }

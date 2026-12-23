@@ -42,7 +42,7 @@ function flat(geo) {
   return geo;
 }
 
-export function createCourseView({ scene, shared, track, game }) {
+export function createCourseView({ scene, shared, track, game, billowCount }) {
   const cfg = game.course.cfg;
   const jump = game.course.jump;
   const L = track.loopLengthM;
@@ -198,6 +198,27 @@ export function createCourseView({ scene, shared, track, game }) {
   const fissure = new THREE.Mesh(new THREE.BoxGeometry(edge * 2 + 20, 1.4, 0.6), emitMaterial(shared, new THREE.Color(5.0, 1.6, 0.3)));
   fissure.position.set(0, 0.7, -0.4);
   wall.add(fissure);
+  // 뭉게뭉게 굴러오는 먼지 구름: 공 여러 개를 겹쳐 앞면을 만든다
+  const billows = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), propMaterial(shared, 0xffffff, 0.0), billowCount);
+  const puffs = Array.from({ length: billowCount }, (_, i) => {
+    const row = Math.floor((i / billowCount) * 4); // 아래쪽일수록 앞으로 나온다
+    return { x: (rnd() * 2 - 1) * 75, y: row * 15 + rnd() * 10, z: row * 7 + rnd() * 6, r: 9 + row * 4 + rnd() * 6, p: rnd() * 6.28, s: 0.6 + rnd() * 0.9 };
+  });
+  const puffTint = new THREE.Color();
+  puffs.forEach((p, i) => billows.setColorAt(i, puffTint.setRGB(0.2, 0.15, 0.115).multiplyScalar(0.6 + rnd() * 0.7)));
+  wall.add(billows);
+  const rollBillows = (time) => {
+    puffs.forEach((p, i) => {
+      const a = time * p.s + p.p;
+      dummy.position.set(p.x + Math.cos(a * 0.7) * 2, p.y + Math.sin(a) * 3, p.z + Math.cos(a) * 3);
+      dummy.rotation.set(a * 0.5, a * 0.3, p.p);
+      dummy.scale.setScalar(p.r * (1 + 0.1 * Math.sin(a * 1.7)));
+      dummy.updateMatrix();
+      billows.setMatrixAt(i, dummy.matrix);
+    });
+    billows.instanceMatrix.needsUpdate = true;
+  };
+  rollBillows(0);
   wall.traverse((o) => (o.frustumCulled = false));
   scene.add(wall);
 
@@ -327,7 +348,8 @@ export function createCourseView({ scene, shared, track, game }) {
     shardColor: (o) => (o.type === 'traffic' ? paintColors[o.id % paintColors.length] : 0x9a9085),
     // base: 되감기 기준 거리 (차의 화면 z = -(거리 - base))
     // wallAdvance: 따라잡힌 뒤 먼지 벽이 화면을 덮도록 더 밀어 넣는 거리
-    update(base, time, viewDistance, wallAdvance = 0) {
+    // lookBack: 카메라가 뒤를 보고 있는가 (평소에는 벽이 보이지 않으니 그리지 않는다)
+    update(base, time, viewDistance, wallAdvance = 0, lookBack = false) {
       const car = game.car;
       const carZ = -(car.distance - base);
       followers.position.z = carZ - 550;
@@ -338,7 +360,8 @@ export function createCourseView({ scene, shared, track, game }) {
         f.object.position.z = -(f.d - base);
       }
       wall.position.z = -(game.collapseD + wallAdvance - base);
-      wall.visible = game.phase !== 'ready';
+      wall.visible = game.phase !== 'ready' && (lookBack || car.distance - game.collapseD - wallAdvance < 40);
+      if (wall.visible) rollBillows(time);
 
       const ex = cfg.explosion;
       for (const v of views) {

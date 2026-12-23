@@ -16,6 +16,7 @@ varying float vAge;
 varying vec4 vLook;
 varying vec4 vColor;
 varying vec4 vFog;
+varying float vY;
 ${SKY_GLSL}
 ${FOG_GLSL}
 ${BEND_GLSL}
@@ -28,6 +29,7 @@ void main() {
   vLook = aLook;
   vColor = aColor;
   vFog = vec4(0.0);
+  vY = 0.0;
   if (age < 0.0 || age >= 1.0) return;
   float k = aLook.z;
   float s = (1.0 - exp(-k * t)) / k;
@@ -39,6 +41,7 @@ void main() {
   vec4 mv = viewMatrix * vec4(p, 1.0);
   float d = max(-mv.z, 0.1);
   mv.xy += c;
+  vY = p.y + c.y;
   gl_Position = projectionMatrix * mv;
   // 카메라 바로 앞에서는 옅게 해서 길을 가리지 않는다
   vLook.y *= smoothstep(1.5, 9.0, d);
@@ -53,6 +56,7 @@ varying float vAge;
 varying vec4 vLook;
 varying vec4 vColor;
 varying vec4 vFog;
+varying float vY;
 void main() {
   float r = length(vUv) * 2.0;
   if (r > 1.0) discard;
@@ -70,6 +74,7 @@ void main() {
     col = mix(vec3(0.075, 0.06, 0.055) * (0.5 + n), fire, glow);
   }
   float a = body * vLook.y * smoothstep(0.0, 0.05, vAge) * pow(1.0 - vAge, 1.2);
+  if (vLook.w > -5.0) a *= smoothstep(-0.2, 1.6, vY); // 땅에 닿는 곳이 칼로 자른 듯 보이지 않게
   col = col * vFog.a + vFog.rgb;
   gl_FragColor = vec4(col * a, a * (1.0 - glow * 0.6)); // 불은 더해지고 연기는 가린다
 }

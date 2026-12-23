@@ -39,6 +39,8 @@ void main() {
 const BUILDING_VERT = /* glsl */ `
 attribute float aSeed;
 attribute vec3 aTint;
+attribute float aLean; // 길 쪽으로 기울어진 각도 (무너지는 건물)
+uniform float uFaceX;  // 길가 건물 앞면의 x
 varying vec3 vWorld;
 varying vec3 vPos;
 varying vec3 vN;
@@ -48,13 +50,22 @@ ${BEND_GLSL}
 void main() {
   vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
   vWorld = wp.xyz;
-  vPos = bendPos(wp.xyz);
+  vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  // 창문 무늬(vWorld)는 그대로 두고 모양만 앞면 아래 모서리를 축으로 넘어뜨린다
+  vec3 q = wp.xyz;
+  if (aLean > 0.0) {
+    float s = sign(c.x);
+    float ca = cos(aLean);
+    float sa = sin(aLean) * s;
+    vec2 r = q.xy - vec2(s * uFaceX, 0.0);
+    q.xy = vec2(s * uFaceX + r.x * ca - r.y * sa, r.x * sa + r.y * ca - aLean * 3.0);
+  }
+  vPos = bendPos(q);
   vN = normal;
   vSeed = aSeed;
   vTint = aTint;
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
   // 도심이 끝난 뒤(해안도로·터널)와 끊긴 도로 옆에는 건물을 세우지 않는다
-  vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   if (courseHidden(c.z)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
@@ -232,7 +243,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
       const tall = rnd() < 0.22;
       const h = tall ? 70 + rnd() * 70 : 18 + rnd() * 34;
       const face = roadHalf + track.sidewalkWidthM;
-      layout.buildings.push({ x: s * (face + w / 2), z: -(z + d / 2), w, h, d, seed: rnd(), tint: palette[Math.floor(rnd() * palette.length)] });
+      layout.buildings.push({ x: s * (face + w / 2), z: -(z + d / 2), w, h, d, front: s, seed: rnd(), tint: palette[Math.floor(rnd() * palette.length)] });
       // 세로 간판
       if (rnd() < 0.55) {
         layout.signs.push({ x: s * (face - 0.5), y: 6 + rnd() * 8, z: -(z + 2 + rnd() * (d - 4)), h: 3 + rnd() * 4, hue: rnd() });
@@ -264,6 +275,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
       uRand: { value: randTex },
       uSunColor: shared.uSunColor,
       uLoop: { value: L },
+      uFaceX: { value: roadHalf + track.sidewalkWidthM },
     },
   });
   const buildings = new THREE.InstancedMesh(bGeo, bMat, bCount);
@@ -284,6 +296,8 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   }
   bGeo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 1));
   bGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tints, 3));
+  const leans = new THREE.InstancedBufferAttribute(new Float32Array(bCount), 1).setUsage(THREE.DynamicDrawUsage);
+  bGeo.setAttribute('aLean', leans);
   buildings.frustumCulled = false;
   scene.add(buildings);
 
@@ -363,6 +377,26 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
     glows,
     followers,
     glowMat,
+    // 길가 건물 목록 (기울이는 연출용)
+    front: layout.buildings.map((b, i) => ({ i, side: b.front, d: -b.z, depth: b.d, w: b.w, h: b.h })).filter((b) => b.side),
+    // leanOf(코스 구간 번호, 건물 번호) → 각도. 화면에 나와 있는 건물에만 적용한다.
+    updateLeans(base, leanOf) {
+      let changed = false;
+      const count = layout.buildings.length;
+      CHUNKS.forEach((c, ci) => {
+        const k = Math.round(base / L) - c;
+        for (let i = 0; i < count; i++) {
+          if (!layout.buildings[i].front) continue;
+          const n = ci * count + i;
+          const v = Math.fround(leanOf(k, i));
+          if (leans.array[n] !== v) {
+            leans.array[n] = v;
+            changed = true;
+          }
+        }
+      });
+      if (changed) leans.needsUpdate = true;
+    },
     // 차를 따라다니는 것들 위치 갱신
     follow(carZ) {
       sky.position.set(0, 0, carZ);
