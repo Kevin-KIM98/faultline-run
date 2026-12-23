@@ -74,11 +74,12 @@ test('붕괴선에 닿으면 실패 (계속 브레이크만 밟는 경우)', () 
   assert.equal(g.failReason, 'caught');
 });
 
-test('충돌: 작은 잔해 -25%·-10, 큰 장애물 정면 -70%·-35, 스치면 작은 충돌', () => {
+test('충돌: 작은 잔해 -15%·-8, 큰 장애물 정면 -50%·-20, 스치면 작은 충돌', () => {
   for (const [type, dx, loss, damage] of [
-    ['debris_small', 0, 0.25, 10],
-    ['debris_big', 0, 0.7, 35],
-    ['debris_big', 2.3, 0.25, 10], // 겹침 0.2m → 스침
+    ['debris_small', 0, 0.15, 8],
+    ['debris_big', 0, 0.5, 20],
+    ['debris_big', 2.1, 0.15, 8], // 겹침 0.4m → 작은 충돌
+    ['debris_big', 2.3, 0, 0], // 겹침 0.2m → 봐준다
   ]) {
     const g = newGame(noObstacles);
     g.start();
@@ -100,7 +101,7 @@ test('내구도가 0이 되면 실패', () => {
   g.start();
   g.car.distance = 500;
   g.collapseD = 380;
-  g.durability = 30;
+  g.durability = 15;
   const shape = courseCfg.shapes.debris_big;
   g.course.obstacles.push({ id: 999, type: 'debris_big', cls: 'big', d: 503, d0: 503, x: 0, y: 0, halfW: shape.halfW, halfL: shape.halfL, state: 'idle', timer: 0, hit: false, passed: false, gone: false });
   g.update(DT, idle);
@@ -124,7 +125,7 @@ test('아슬아슬하게 피하면 부스터 +15%', () => {
 });
 
 test('폭발: 예고 1.2초 뒤 터지고, 그 차선에 그대로 있으면 큰 피해 / 비키면 무사', () => {
-  for (const [dodge, expectDamage] of [[false, 35], [true, 0]]) {
+  for (const [dodge, expectDamage] of [[false, 20], [true, 0]]) {
     const g = newGame(noObstacles);
     g.start();
     g.car.speed = 260 * KMH;

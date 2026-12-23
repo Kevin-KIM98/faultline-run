@@ -191,6 +191,8 @@ export function createGame({ carCfg, track, courseCfg }) {
         if (o.type === 'traffic') {
           if (!o.active && rel < tr.activateM) o.active = true;
           if (o.active && !o.hit) {
+            // 앞줄에 가까워지면 앞줄도 출발시킨다. 천천히 달려도 두 줄이 겹쳐 길을 막지 않는다.
+            for (const n of course.obstacles) if (n.type === 'traffic' && !n.active && n.row === o.row + 1 && n.d - o.d < tr.minRowGapM) n.active = true;
             o.d += tr.speedKmh * KMH * dt;
             rel = o.d - car.distance;
             if (o.d > cityEnd) {
@@ -235,7 +237,9 @@ export function createGame({ carCfg, track, courseCfg }) {
 
         const reachL = carHalfL + o.halfL;
         const overlapW = carHalfW + o.halfW - Math.abs(car.x - o.x);
-        if (!car.airborne && isSolid(o, courseCfg) && Math.abs(rel) < reachL && overlapW > 0) {
+        // 살짝 스친 정도(hitMarginM)는 봐준다. 무적일 때는 스치기만 해도 부순다.
+        const margin = game.invincible ? 0 : courseCfg.collision.hitMarginM;
+        if (!car.airborne && isSolid(o, courseCfg) && Math.abs(rel) < reachL && overlapW > margin) {
           if (game.invincible) {
             game.smash(o);
             if (o.gone) continue;
@@ -248,7 +252,7 @@ export function createGame({ carCfg, track, courseCfg }) {
         if (!o.passed && rel < -reachL) {
           o.passed = true;
           const eligible = !o.hit && o.type !== 'blast' && o.type !== 'crack' && !(o.type === 'falling' && o.state === 'idle');
-          if (eligible && !car.airborne && -overlapW > 0 && -overlapW <= nm.maxGapM && car.speedKmh >= nm.minSpeedKmh) {
+          if (eligible && !car.airborne && overlapW <= courseCfg.collision.hitMarginM && -overlapW <= nm.maxGapM && car.speedKmh >= nm.minSpeedKmh) {
             car.boostPct = Math.min(100, car.boostPct + carCfg.boost.nearMissChargePct);
             game.stats.nearMisses++;
             game.events.push({ type: 'nearMiss', obstacle: o });

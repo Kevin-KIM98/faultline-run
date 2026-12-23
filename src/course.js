@@ -19,19 +19,24 @@ function pickType(types, r) {
   return Object.keys(types)[0];
 }
 
-// 줄 단위로 장애물을 놓는다. 한 줄에서 막는 차선 수를 제한하고,
-// 줄마다 한 칸씩만 옮겨도 끝까지 이어지는 길이 반드시 하나는 남게 해서 "피할 수 없는 줄"이 생기지 않게 한다.
+// 막힌 차선마다 바로 옆에 빈 차선이 있는가. 이 규칙이 지켜지면 어느 차선에 있든 한 칸만 옮기면 산다.
+export function everyLaneHasEscape(blocked, lanes) {
+  for (const l of blocked) if (!((l > 0 && !blocked.has(l - 1)) || (l < lanes - 1 && !blocked.has(l + 1)))) return false;
+  return true;
+}
+
+// 줄 단위로 장애물을 놓는다. 한 줄에서 막는 차선 수를 제한하고, 위 규칙을 어기는 줄은 다시 뽑는다.
 function generateObstacles(cfg, track, rnd) {
   const list = [];
   const lanes = track.lanes;
   let id = 0;
+  let row = 0; // 같은 줄에 놓인 장애물끼리 같은 번호
   const add = (type, d, x, extra = {}) => {
     const shape = cfg.shapes[type];
     list.push({ id: id++, type, cls: shape.cls, d, d0: d, x, y: 0, halfW: shape.halfW, halfL: shape.halfL, state: 'idle', timer: 0, hit: false, passed: false, gone: false, active: false, ...extra });
   };
 
   for (const [sectionId, g] of Object.entries(cfg.obstacles)) {
-    let prevFree = null;
     let d = g.fromM;
     while (d <= g.toM) {
       let blocked;
@@ -40,32 +45,24 @@ function generateObstacles(cfg, track, rnd) {
         blocked = new Set();
         rowType = pickType(g.types, rnd());
         if (rowType === 'blast') {
-          const width = rnd() < 0.3 ? 3 : 2; // 차선 2~3개를 한꺼번에 덮는다
+          const width = rnd() < 0.65 ? 2 : 1; // 차선 1~2개를 덮는다
           const start = Math.floor(rnd() * (lanes - width + 1));
           for (let i = 0; i < width; i++) blocked.add(start + i);
         } else if (rowType === 'hole') {
-          const sea = [lanes - 1, lanes - 2]; // 바다 쪽(오른쪽) 차선이 무너진다
-          blocked.add(sea[0]);
-          if (rnd() < 0.5) blocked.add(sea[1]);
+          blocked.add(rnd() < 0.6 ? lanes - 1 : lanes - 2); // 바다 쪽(오른쪽) 차선이 무너진다
         } else {
           const count = 1 + (rnd() < 0.45 && g.maxBlocked > 1 ? 1 : 0);
           while (blocked.size < count) blocked.add(Math.floor(rnd() * lanes));
         }
-        const free = [];
-        for (let l = 0; l < lanes; l++) if (!blocked.has(l)) free.push(l);
-        // 앞줄을 통과한 차가 한 칸 이내로 옮겨 갈 수 있는 빈 차선만 "닿는 차선"으로 이어 간다
-        const reach = prevFree ? free.filter((a) => prevFree.some((b) => Math.abs(a - b) <= 1)) : free;
-        if (reach.length > 0 && blocked.size <= g.maxBlocked) {
-          prevFree = reach;
-          break;
-        }
+        if (blocked.size <= g.maxBlocked && everyLaneHasEscape(blocked, lanes)) break;
         blocked = null;
       }
       if (blocked) {
+        row++;
         const ls = [...blocked].sort((a, b) => a - b);
         if (rowType === 'blast') {
           const x = (laneX(track, ls[0]) + laneX(track, ls[ls.length - 1])) / 2;
-          add('blast', d, x, { halfW: (ls.length * track.laneWidthM) / 2 - 0.15, section: sectionId });
+          add('blast', d, x, { halfW: (ls.length * track.laneWidthM) / 2 - 0.15, section: sectionId, row });
         } else {
           for (const l of ls) {
             // 같은 줄이라도 종류를 섞는다 (구덩이·차량 줄은 그대로)
@@ -75,7 +72,7 @@ function generateObstacles(cfg, track, rnd) {
               while (type === 'hole'); // 구덩이는 바다 쪽 줄에서만
             }
             const jitter = type === 'debris_small' ? (rnd() - 0.5) * 1.2 : 0;
-            add(type, d + (type === 'traffic' ? 0 : (rnd() - 0.5) * 4), laneX(track, l) + jitter, { section: sectionId });
+            add(type, d + (type === 'traffic' ? 0 : (rnd() - 0.5) * 4), laneX(track, l) + jitter, { section: sectionId, row });
           }
         }
       }

@@ -22,10 +22,11 @@
     "dangerGapM": 80
   },
   "collision": {
-    "small": { "speedLossPct": 25, "damage": 10 },
-    "big": { "speedLossPct": 70, "damage": 35 },
+    "small": { "speedLossPct": 15, "damage": 8 },
+    "big": { "speedLossPct": 50, "damage": 20 },
+    "hitMarginM": 0.25,
     "headOnOverlapM": 0.5,
-    "invulnerableSec": 0.6,
+    "invulnerableSec": 1.2,
     "boostGraceSec": 0.4
   },
   "nearMiss": { "maxGapM": 0.9, "minSpeedKmh": 100 },
@@ -46,12 +47,12 @@
     { "startM": 3530, "endM": 3750, "radiusM": 450, "dir": 1 }
   ],
   "curveEaseM": 70,
-  "curvePushSec": 0.3,
+  "curvePushSec": 0.2,
   "checkpoint": { "atM": 2150, "speedKmh": 200, "minDurability": 50 },
   "stars": { "twoStarSec": 85, "threeStarDurability": 70 },
-  "explosion": { "warnSec": 1.2, "leadSec": 0.25, "blastSec": 0.45 },
-  "traffic": { "speedKmh": 90, "activateM": 220 },
-  "falling": { "triggerM": 170, "fallSec": 0.9, "solidAfter": 0.6, "heightM": 28 },
+  "explosion": { "warnSec": 1.2, "leadSec": 0.45, "blastSec": 0.45 },
+  "traffic": { "speedKmh": 90, "activateM": 220, "minRowGapM": 80 },
+  "falling": { "triggerM": 240, "fallSec": 0.9, "solidAfter": 0.6, "heightM": 28 },
   "shapes": {
     "traffic": { "cls": "big", "breakable": true, "halfW": 0.95, "halfL": 2.2 },
     "debris_small": { "cls": "small", "breakable": true, "halfW": 0.7, "halfL": 0.7 },
@@ -62,9 +63,9 @@
     "blast": { "cls": "big", "halfW": 0, "halfL": 7 }
   },
   "obstacles": {
-    "city": { "fromM": 140, "toM": 790, "rowGapM": [70, 100], "maxBlocked": 2, "types": { "traffic": 1 } },
-    "collapse": { "fromM": 940, "toM": 1870, "rowGapM": [42, 62], "maxBlocked": 2, "types": { "debris_small": 0.4, "crack": 0.15, "debris_big": 0.22, "falling": 0.23 } },
-    "blast": { "fromM": 1950, "toM": 2530, "rowGapM": [95, 130], "maxBlocked": 3, "types": { "blast": 1 } },
-    "coast": { "fromM": 2960, "toM": 3760, "rowGapM": [66, 96], "maxBlocked": 2, "types": { "hole": 0.55, "debris_small": 0.45 } }
+    "city": { "fromM": 140, "toM": 790, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+    "collapse": { "fromM": 940, "toM": 1870, "rowGapM": [92, 122], "maxBlocked": 2, "types": { "debris_small": 0.4, "crack": 0.15, "debris_big": 0.22, "falling": 0.23 } },
+    "blast": { "fromM": 1950, "toM": 2530, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+    "coast": { "fromM": 2960, "toM": 3760, "rowGapM": [100, 130], "maxBlocked": 2, "types": { "hole": 0.55, "debris_small": 0.45 } }
   }
 }

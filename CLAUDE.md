@@ -63,6 +63,6 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 - 하늘 색 계산식(`SKY_GLSL`)을 하늘·안개·건물 유리·낮음 화질 반사가 함께 쓴다. 분위기를 바꿀 때는 여기부터.
 - 커브는 실제로 길을 꺾지 않고 셰이더가 앞쪽을 옆으로 휜다(`BEND_GLSL`, `uBend`). 새 재질은 `materials.js`의 `propMaterial`/`emitMaterial`로 만들어야 함께 휜다. three.js 기본 재질은 휘지 않는다.
 - 코스의 특정 거리에만 보이는 것은 재질의 `show`/`hide` 거리 범위로 처리한다 (끊긴 도로, 해안, 터널).
-- 장애물 배치는 씨앗 고정(`data/course.json`의 seed). 간격을 바꾸면 `node --test`의 자동 운전 완주 테스트로 "피할 수 없는 줄"이 생기지 않았는지 확인한다.
+- 장애물 배치는 씨앗 고정(`data/course.json`의 seed). 배치·간격·피해량을 바꾸면 `tests/difficulty.test.mjs`(사람처럼 늦고 서툰 가상 운전자의 완주율)로 확인한다. 반응이 0초인 자동 운전 완주는 난이도의 근거가 못 된다.
 - 폰 셰이더 정밀도 문제를 피하려고 무작위 값은 `sin` 해시 대신 텍스처에서 읽는다 (후처리 제외).
 - 캡처 환경은 GPU가 없어 fps가 낮게 나온다. 실제 성능은 실기기에서만 판단한다.
