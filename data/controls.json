@@ -1,0 +1,8 @@
+{
+  "_comment": "화면을 누른 채 좌우로 끄는 조향. 단위는 화면 px (폰에서 60px ≈ 1cm)",
+  "drag": {
+    "rangePx": 60,
+    "deadZonePx": 4,
+    "curve": 1.15
+  }
+}

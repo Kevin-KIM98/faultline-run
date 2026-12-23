@@ -25,6 +25,7 @@ body {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 button {
   font: inherit;
@@ -182,8 +183,46 @@ button {
   gap: 14px;
   pointer-events: none;
 }
-.pad-left {
+.drag-hint {
+  position: absolute;
   left: max(18px, env(safe-area-inset-left));
+  bottom: max(26px, env(safe-area-inset-bottom));
+  max-width: 34vw;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: rgba(18, 12, 10, 0.5);
+  border: 1px solid rgba(255, 225, 185, 0.4);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+  color: rgba(255, 240, 220, 0.95);
+}
+.drag-hint span {
+  color: #ffd79a;
+}
+.drag-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 44px;
+  border-radius: 22px;
+  background: rgba(18, 12, 10, 0.28);
+  border: 1.5px solid rgba(255, 225, 185, 0.4);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.drag-ring.on {
+  opacity: 1;
+}
+.drag-ring i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 215, 154, 0.75);
 }
 .pad-right {
   right: max(18px, env(safe-area-inset-right));

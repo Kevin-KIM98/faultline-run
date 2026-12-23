@@ -66,12 +66,12 @@
       <div id="drift-tag" class="drift-tag">드리프트 충전 중</div>
     </div>
 
+    <!-- 드래그 조향 표시: 누른 자리에 나타난다 -->
+    <div id="drag-ring" class="drag-ring"><i id="drag-knob"></i></div>
+
     <!-- 폰 조작 버튼 -->
     <div id="touch" hidden>
-      <div class="pad pad-left">
-        <button type="button" class="tbtn" data-action="left" aria-label="왼쪽">◀</button>
-        <button type="button" class="tbtn" data-action="right" aria-label="오른쪽">▶</button>
-      </div>
+      <div id="drag-hint" class="drag-hint"><span>◀</span> 화면을 누른 채 좌우로 움직여 조향 <span>▶</span></div>
       <div class="pad pad-right">
         <button type="button" class="tbtn tbtn-boost" data-action="boost" aria-label="부스터">부스터</button>
         <button type="button" class="tbtn tbtn-brake" data-action="brake" aria-label="브레이크·드리프트">브레이크<small>드리프트</small></button>
@@ -101,13 +101,13 @@
         <h1>FAULTLINE RUN</h1>
         <p class="lead" id="start-status">불러오는 중…</p>
         <div class="controls controls-pc">
-          <span><kbd>←</kbd><kbd>→</kbd> 조향</span>
+          <span><kbd>←</kbd><kbd>→</kbd> 또는 마우스 끌기 조향</span>
           <span><kbd>↓</kbd> / <kbd>Space</kbd> 브레이크 · 드리프트</span>
           <span><kbd>Shift</kbd> 부스터</span>
           <span><kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질</span>
         </div>
         <div class="controls controls-touch">
-          <span>왼쪽 <b>◀ ▶</b> 조향</span>
+          <span><b>화면을 누른 채 좌우로</b> 움직여 조향</span>
           <span>오른쪽 아래 <b>브레이크</b> (조향과 함께 누르면 드리프트)</span>
           <span>오른쪽 위 <b>부스터</b></span>
         </div>

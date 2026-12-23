@@ -42,7 +42,7 @@ const store = {
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [carCfg, track, quality, courseCfg] = await Promise.all(['car', 'track', 'quality', 'course'].map(loadJson));
+  const [carCfg, track, quality, courseCfg, controls] = await Promise.all(['car', 'track', 'quality', 'course', 'controls'].map(loadJson));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   const params = new URLSearchParams(location.search);
@@ -217,7 +217,7 @@ async function boot() {
     }
   }
 
-  const input = createInput({ onRestart: restart, onQuality: toggleQuality });
+  const input = createInput({ onRestart: restart, onQuality: toggleQuality, controls });
   document.getElementById('btn-quality').addEventListener('click', toggleQuality);
   document.getElementById('btn-restart').addEventListener('click', restart);
   document.getElementById('btn-retry').addEventListener('click', restart);
