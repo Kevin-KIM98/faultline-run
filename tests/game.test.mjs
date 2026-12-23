@@ -277,7 +277,7 @@ test('부스터 무적: 차량·잔해는 부수고, 균열·구덩이·폭발�
     assert.equal(g.durability, 100, `${type} 내구도`);
     assert.ok(g.car.speed >= before, `${type} 속도가 줄었다`);
     assert.equal(g.stats.hits, 0, type);
-    const breakable = ['traffic', 'debris_small', 'debris_big', 'falling'].includes(type);
+    const breakable = ['traffic', 'debris_small', 'debris_big', 'falling', 'log'].includes(type);
     assert.equal(o.gone, breakable, `${type} 파괴 여부`);
     assert.equal(g.stats.smashed, breakable ? 1 : 0, type);
     // 부스터가 없으면 똑같은 상황에서 다친다

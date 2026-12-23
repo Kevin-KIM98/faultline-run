@@ -48,6 +48,10 @@ function generateObstacles(cfg, track, rnd) {
           const width = rnd() < 0.65 ? 2 : 1; // 차선 1~2개를 덮는다
           const start = Math.floor(rnd() * (lanes - width + 1));
           for (let i = 0; i < width; i++) blocked.add(start + i);
+        } else if (rowType === 'log') {
+          // 쓰러진 나무: 가운데 두 차선, 또는 길가에서 바깥 한 차선
+          if (rnd() < 0.6) for (let l = 1; l < lanes - 1; l++) blocked.add(l);
+          else blocked.add(rnd() < 0.5 ? 0 : lanes - 1);
         } else if (rowType === 'hole') {
           blocked.add(rnd() < 0.6 ? lanes - 1 : lanes - 2); // 바다 쪽(오른쪽) 차선이 무너진다
         } else {
@@ -60,16 +64,16 @@ function generateObstacles(cfg, track, rnd) {
       if (blocked) {
         row++;
         const ls = [...blocked].sort((a, b) => a - b);
-        if (rowType === 'blast') {
+        if (rowType === 'blast' || rowType === 'log') {
           const x = (laneX(track, ls[0]) + laneX(track, ls[ls.length - 1])) / 2;
-          add('blast', d, x, { halfW: (ls.length * track.laneWidthM) / 2 - 0.15, section: sectionId, row });
+          add(rowType, d, x, { halfW: (ls.length * track.laneWidthM) / 2 - 0.15, section: sectionId, row });
         } else {
           for (const l of ls) {
             // 같은 줄이라도 종류를 섞는다 (구덩이·차량 줄은 그대로)
             let type = rowType;
             if (rowType !== 'hole' && rowType !== 'traffic') {
               do type = pickType(g.types, rnd());
-              while (type === 'hole'); // 구덩이는 바다 쪽 줄에서만
+              while (type === 'hole' || type === 'log'); // 구덩이와 쓰러진 나무는 자기 줄에서만
             }
             const jitter = type === 'debris_small' ? (rnd() - 0.5) * 1.2 : 0;
             add(type, d + (type === 'traffic' ? 0 : (rnd() - 0.5) * 4), laneX(track, l) + jitter, { section: sectionId, row });

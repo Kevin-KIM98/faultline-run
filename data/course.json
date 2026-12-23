@@ -58,6 +58,7 @@
     "debris_small": { "cls": "small", "breakable": true, "halfW": 0.7, "halfL": 0.7 },
     "crack": { "cls": "small", "halfW": 1.2, "halfL": 1.5 },
     "debris_big": { "cls": "big", "breakable": true, "halfW": 1.5, "halfL": 1.5 },
+    "log": { "cls": "big", "breakable": true, "halfW": 3.2, "halfL": 0.7 },
     "falling": { "cls": "big", "breakable": true, "halfW": 1.5, "halfL": 1.5 },
     "hole": { "cls": "big", "halfW": 1.65, "halfL": 9 },
     "blast": { "cls": "big", "halfW": 0, "halfL": 7 }

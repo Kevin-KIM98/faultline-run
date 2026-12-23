@@ -1,0 +1,59 @@
+{
+  "_comment": "고를 수 있는 코스. rules = course.json(공통 규칙이자 코스 1)에서 바꿀 값. look = 풍경 종류와 표지판·분위기.",
+  "default": "city",
+  "courses": [
+    {
+      "id": "city",
+      "name": "무너지는 도시",
+      "goal": "무너지는 도시를 따돌리고 4.2km 앞 터널로 탈출하세요.",
+      "rules": {},
+      "look": {
+        "scene": "city",
+        "tunnelSign": ["도심 터널", "CITY TUNNEL"],
+        "signs": [[420, "대피로 직진", "ESCAPE ROUTE"], [1250, "대피로 직진", "ESCAPE ROUTE"], [3230, "도심 터널", "600 m"], [3560, "도심 터널", "250 m"]],
+        "blastWord": "폭발"
+      }
+    },
+    {
+      "id": "mountain",
+      "name": "불의 고개",
+      "goal": "화산이 터졌습니다. 고갯길을 넘어 4.4km 앞 터널로 탈출하세요.",
+      "rules": {
+        "lengthM": 4400,
+        "seed": 4436,
+        "sections": [
+          { "id": "forest", "name": "솔숲 길", "startM": 0, "endM": 800 },
+          { "id": "slide", "name": "산사태 비탈", "startM": 800, "endM": 1800 },
+          { "id": "lava", "name": "용암 지대", "startM": 1800, "endM": 2500 },
+          { "id": "bridge", "name": "끊긴 다리", "startM": 2500, "endM": 2800 },
+          { "id": "ledge", "name": "벼랑길", "startM": 2800, "endM": 4000 },
+          { "id": "tunnel", "name": "산악 터널", "startM": 4000, "endM": 4400 }
+        ],
+        "jump": { "lipM": 2560 },
+        "curves": [
+          { "startM": 300, "endM": 620, "radiusM": 700, "dir": -1 },
+          { "startM": 900, "endM": 1180, "radiusM": 600, "dir": 1 },
+          { "startM": 1300, "endM": 1600, "radiusM": 560, "dir": -1 },
+          { "startM": 2850, "endM": 3080, "radiusM": 400, "dir": 1 },
+          { "startM": 3130, "endM": 3380, "radiusM": 360, "dir": -1 },
+          { "startM": 3430, "endM": 3650, "radiusM": 400, "dir": 1 },
+          { "startM": 3700, "endM": 3930, "radiusM": 380, "dir": -1 }
+        ],
+        "checkpoint": { "atM": 2060 },
+        "stars": { "twoStarSec": 65, "threeStarSec": 63 },
+        "obstacles": {
+          "forest": { "fromM": 140, "toM": 690, "rowGapM": [110, 140], "maxBlocked": 2, "types": { "traffic": 1 } },
+          "slide": { "fromM": 840, "toM": 1770, "rowGapM": [100, 132], "maxBlocked": 2, "types": { "falling": 0.34, "log": 0.2, "debris_big": 0.14, "debris_small": 0.32 } },
+          "lava": { "fromM": 1850, "toM": 2430, "rowGapM": [145, 185], "maxBlocked": 2, "types": { "blast": 1 } },
+          "ledge": { "fromM": 2870, "toM": 3960, "rowGapM": [124, 156], "maxBlocked": 2, "types": { "hole": 0.44, "debris_small": 0.42, "log": 0.14 } }
+        }
+      },
+      "look": {
+        "scene": "mountain",
+        "tunnelSign": ["고개 터널", "PASS TUNNEL"],
+        "signs": [[420, "대피로 직진", "ESCAPE ROUTE"], [1240, "낙석 주의", "FALLING ROCKS"], [3400, "고개 터널", "600 m"], [3670, "고개 터널", "350 m"]],
+        "blastWord": "분출"
+      }
+    }
+  ]
+}
