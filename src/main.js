@@ -38,8 +38,16 @@ const SOUND_KEY = 'faultline.sound';
 const CAR_KEY = 'faultline.car';
 const RIVALS_KEY = 'faultline.rivals'; // 'off'면 경쟁 차량 없이
 const TOUR_KEY = 'faultline.tour'; // 'off'면 연속 주행 없이
+const TOUR_RUN = 'faultline.tourRun'; // 연속 주행 중 다음 코스로 넘기는 값 (창을 닫으면 사라진다)
 const statusEl = document.getElementById('start-status');
 const startBtn = document.getElementById('btn-start');
+// 연속 주행으로 넘어왔으면 차 고르는 화면을 건너뛴다: { count: 지나온 코스 수, order: 통과 순위, total: 합계 시간 }
+let tourRun = null;
+try {
+  tourRun = JSON.parse(sessionStorage.getItem(TOUR_RUN) || 'null');
+  sessionStorage.removeItem(TOUR_RUN);
+} catch {}
+document.body.classList.toggle('touring', !!tourRun);
 
 async function loadJson(name) {
   const res = await fetch(`./data/${name}.json`);
@@ -74,6 +82,7 @@ async function boot() {
   const wanted = params.get('course') || store.get(COURSE_KEY);
   const courseEntry = courseList.courses.find((c) => c.id === wanted) || courseList.courses.find((c) => c.id === courseList.default);
   const courseCfg = buildCourseConfig(baseCourse, courseEntry);
+  if (tourRun) statusEl.textContent = `연속 주행 ${tourRun.count + 1}번째 코스 · ${courseEntry.name} 불러오는 중…`;
   const look = setLook(courseEntry.look.scene); // 재질을 만들기 전에
   const vfxCfg = buildCourseVfx(baseVfx, courseEntry, courseCfg, courseEntry.id === courseList.default);
   const bestKeyOf = (id) => (id === courseList.default ? BEST_KEY : `${BEST_KEY}.${id}`);
@@ -97,10 +106,12 @@ async function boot() {
   const car = game.car;
   const course = game.course;
   const rivals = createRivals({ game, track, cfg: rivalsCfg, stars: courseCfg.stars });
-  let rivalsOn = store.get(RIVALS_KEY) !== 'off';
-  let tourOn = store.get(TOUR_KEY) !== 'off';
+  let rivalsOn = (params.get('rivals') || store.get(RIVALS_KEY)) !== 'off';
+  let tourOn = (params.get('tour') || store.get(TOUR_KEY)) !== 'off';
   let lastOrder = null; // 방금 판의 통과 순위
-  let gridOrder = null; // 출발 순번 (연속 주행에서는 앞 코스의 통과 순위)
+  let gridOrder = tourRun ? tourRun.order : null; // 출발 순번 (연속 주행에서는 앞 코스의 통과 순위)
+  let tourCount = tourRun ? tourRun.count : 0; // 이 코스 전에 연속으로 통과한 코스 수
+  let tourTotal = tourRun ? tourRun.total : 0;
   let raceCount = 0;
   const bot = createBot(game, track);
   let botOn = params.has('bot');
@@ -306,6 +317,7 @@ async function boot() {
   function restart() {
     if (!started || contextLost) return;
     setPaused(false);
+    stopTour();
     boostFx.reset();
     game.start();
     if (rivalsOn) rivals.start(gridOrder, courseCfg.seed + ++raceCount * 101);
@@ -343,6 +355,10 @@ async function boot() {
     started = false;
     game.ready();
     rivals.stop();
+    stopTour();
+    document.body.classList.remove('touring');
+    gridOrder = null; // 차고로 나오면 연속 주행은 끝난다
+    tourCount = tourTotal = 0;
     resetView();
     hud.hide();
     hud.setCine('');
@@ -389,6 +405,53 @@ async function boot() {
     if (game.stars === 2 && game.durability < st.threeStarDurability) lack.push(`내구도 ${st.threeStarDurability} 이상으로`);
     return `별 ${game.stars + 1}개까지: ${lack.join(', ')}`;
   }
+  // ── 연속 주행: 코스를 통과하면 잠깐 센 뒤 다음 코스로 (풍경을 새로 만들어야 해서 화면을 다시 연다)
+  const tourCfg = baseCourse.tour;
+  const nextCourse = courseList.courses[(courseList.courses.indexOf(courseEntry) + 1) % courseList.courses.length];
+  let tourTimer = 0;
+  let tourLeft = 0;
+  let tourHold = false; // 점검용: 캡처하는 동안 세지 않는다
+  const tourButtons = (on) => {
+    $('btn-next').hidden = $('btn-stay').hidden = !on;
+    $('btn-retry').hidden = $('btn-garage').hidden = on;
+  };
+  function stopTour() {
+    clearInterval(tourTimer);
+    tourTimer = 0;
+    tourButtons(false);
+  }
+  function goNext() {
+    if (!tourTimer) return;
+    clearInterval(tourTimer);
+    $('btn-next').disabled = $('btn-stay').disabled = true;
+    $('btn-next').textContent = '불러오는 중…';
+    try {
+      sessionStorage.setItem(TOUR_RUN, JSON.stringify({ count: tourCount + 1, order: lastOrder, total: tourTotal + game.time }));
+    } catch {}
+    store.set(COURSE_KEY, nextCourse.id);
+    const url = new URL(location.href);
+    if (store.get(COURSE_KEY) === nextCourse.id) url.searchParams.delete('course');
+    else url.searchParams.set('course', nextCourse.id);
+    history.replaceState(null, '', url);
+    location.reload();
+  }
+  function startTour() {
+    tourLeft = tourCfg.countdownSec;
+    tourButtons(true);
+    const show = () => ($('btn-next').textContent = `다음 코스 · ${tourLeft}초`);
+    show();
+    tourTimer = setInterval(() => {
+      if (document.hidden || tourHold) return;
+      tourLeft--;
+      show();
+      if (tourLeft <= 0) goNext();
+    }, 1000);
+  }
+  $('btn-next').addEventListener('click', goNext);
+  $('btn-stay').addEventListener('click', () => {
+    stopTour();
+    audio.click();
+  });
   // 다섯 대의 순위표
   function showRank(rows) {
     const box = document.getElementById('result-rank');
@@ -426,16 +489,19 @@ async function boot() {
         showBest();
       } else record = `최고 기록 ${fmtTime(best.time)} · ${(game.time - best.time).toFixed(2)}초 느림`;
       const st = courseCfg.stars;
+      const chain = tourOn && (!tourCfg.base || (!game.continued && game.time <= st[tourCfg.base] + tourCfg.extraSec));
+      const run = tourCount ? ` · 연속 ${tourCount + 1}코스 (합계 ${fmtTime(tourTotal + game.time)})` : '';
       hud.showResult({
         success: true,
-        kicker: `터널 진입 · ${carList.cars[carIndex].name}`,
+        kicker: `터널 진입 · ${carList.cars[carIndex].name}${run}`,
         title: '탈출 성공',
         lead: rank ? `${rivals.total}대 중 ${rivals.place}위 · ${record}` : record,
         stars: game.stars,
         stats,
-        hint: nextStar(st),
+        hint: chain ? `다음 코스 「${nextCourse.name}」${rank ? ` · ${rivals.place}번 자리에서 출발` : ''}` : nextStar(st),
         perf,
       });
+      if (chain) startTour();
     } else {
       const [title, lead] = failText[game.failReason];
       stats[3] = ['진행', `${Math.round((Math.min(car.distance, course.length) / course.length) * 100)} %`];
@@ -452,7 +518,7 @@ async function boot() {
       });
     }
     showRank(rank);
-    if (rank && game.phase === 'finished') lastOrder = rank.map((r) => r.id);
+    lastOrder = rank && game.phase === 'finished' ? rank.map((r) => r.id) : null;
   }
 
   const input = createInput({ onRestart: restart, onQuality: toggleQuality, onMute: toggleSound, onPause: () => !contextLost && setPaused(!paused), controls });
@@ -473,7 +539,8 @@ async function boot() {
     }
     if (paused && e.code === 'Enter' && !e.repeat && !e.target.closest('button')) return $('btn-resume').click();
     if (e.code !== 'Enter' || !hud.resultVisible) return;
-    if (game.canContinue) continueRun();
+    if (tourTimer) goNext();
+    else if (game.canContinue) continueRun();
     else restart();
   });
   const fullBtn = document.getElementById('btn-full');
@@ -495,10 +562,21 @@ async function boot() {
     document.getElementById('start').hidden = true;
     hud.show(isMobile || params.has('touch'));
     started = true;
-    audio.start();
-    audio.click();
+    if (autoStart) {
+      // 누르지 않고 시작했으므로 소리는 처음 누르는 순간에 켠다 (브라우저 규칙)
+      const wake = () => {
+        for (const type of ['pointerup', 'touchend', 'mousedown', 'keydown']) removeEventListener(type, wake, true);
+        audio.start();
+      };
+      for (const type of ['pointerup', 'touchend', 'mousedown', 'keydown']) addEventListener(type, wake, true);
+    } else {
+      audio.start();
+      audio.click();
+    }
+    autoStart = false;
     restart();
   });
+  let autoStart = false;
 
   // 폭발 구역의 차선에 있으면 가장 가까운 빈 차선 쪽을 알려 준다
   function blastAdvice(o) {
@@ -682,6 +760,10 @@ async function boot() {
 
   statusEl.textContent = courseEntry.goal;
   startBtn.disabled = false;
+  if (tourRun) {
+    autoStart = true;
+    startBtn.click();
+  }
   setTimeout(() => audio.prepare(), 300);
 
   // 점검·캡처용 (게임 진행에는 쓰지 않는다)
@@ -715,6 +797,10 @@ async function boot() {
       forcedInput = cmd;
     },
     courseId: courseEntry.id,
+    holdTour: (on) => (tourHold = on),
+    get tour() {
+      return { counting: !!tourTimer, left: tourLeft, next: nextCourse.id, count: tourCount, grid: rivals.grid };
+    },
     pickCar,
     get carId() {
       return car.cfg.id;

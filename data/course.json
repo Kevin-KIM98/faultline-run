@@ -49,6 +49,7 @@
   "curveEaseM": 70,
   "curvePushSec": 0.2,
   "checkpoint": { "atM": 2150, "speedKmh": 200, "minDurability": 50 },
+  "tour": { "_comment": "연속 주행: 도착하면 countdownSec 뒤 다음 코스로. base에 별 기준 이름(twoStarSec 등)을 적으면 base + extraSec 안에 도착했을 때만", "base": null, "extraSec": 0, "countdownSec": 5 },
   "stars": { "twoStarSec": 62, "threeStarSec": 60, "threeStarDurability": 85 },
   "explosion": { "warnSec": 1.2, "leadSec": 0.45, "blastSec": 0.45, "warnStripM": 130 },
   "traffic": { "speedKmh": 90, "activateM": 220, "minRowGapM": 80 },

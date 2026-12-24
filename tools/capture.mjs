@@ -57,7 +57,9 @@ async function open(label, contextOptions, query = '') {
     if (r.status() >= 400) report.errors.push(`[${label}] http ${r.status()}: ${r.url()}`);
   });
   // 느린 점검 환경에서 화면이 흐려지지 않게 해상도를 고정한다 (자동 조절은 따로 확인)
-  await page.goto(base + query + (query.includes('scale=') ? '' : `${query ? '&' : '?'}scale=1`));
+  // 연속 주행은 도착 5초 뒤 화면을 다시 열므로, 그것을 보는 장면(race)만 켠다
+  if (!query.includes('tour=')) query += `${query ? '&' : '?'}tour=off`;
+  await page.goto(base + query + (query.includes('scale=') ? '' : '&scale=1'));
   await page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled, null, { timeout: 120000 });
   return { context, page };
 }
@@ -591,6 +593,79 @@ const scenarios = {
   },
 
   // M4: 소리(켜짐·끄기·저장), RPM 막대, 미니맵, 점프 거리, 교통 차량 (PC 높음 + 폰 낮음)
+  // 경쟁 차량·순위·연속 주행
+  async race() {
+    const rankRows = (page) => page.evaluate(() => [...document.querySelectorAll('#result-rank li')].map((li) => ({ me: li.classList.contains('me'), text: li.textContent })));
+    {
+      const { context, page } = await open('PC 경쟁', PC, '?bot&tour=on');
+      check('경쟁: 시작 화면에 옵션 두 개가 켜져 있다', (await page.textContent('#opt-rivals')).includes('켬') && (await page.textContent('#opt-tour')).includes('켬'));
+      await page.click('#btn-start');
+      await page.evaluate(() => window.__game.setTimeScale(0));
+      await frames(page, 2);
+      let t = await page.evaluate(() => window.__game.tour);
+      check('경쟁: 5대가 출발하고 처음에는 내가 맨 뒤', t.grid.length === 5 && t.grid[4] === 'me' && (await page.textContent('#place')) === '5위 / 5대', await page.textContent('#place'));
+      await runUntil(page, 'g.time > 1.2');
+      await page.evaluate(() => window.__game.settleCamera());
+      await frames(page, 2);
+      await shot(page, 'pc-18-grid');
+      await runUntil(page, 'g.phase !== "running"');
+      await page.evaluate(() => window.__game.setTimeScale(1));
+      await waitResult(page);
+      const rows = await rankRows(page);
+      const mine = rows.findIndex((r) => r.me) + 1;
+      check('경쟁: 결과에 5대 순위표와 내 순위', rows.length === 5 && mine > 0 && (await page.textContent('#result-lead')).startsWith(`5대 중 ${mine}위`), await page.textContent('#result-lead'));
+      t = await page.evaluate(() => (window.__game.holdTour(true), window.__game.tour));
+      check('연속 주행: 도착하면 다음 코스를 센다', t.counting && t.next === 'mountain' && (await page.isVisible('#btn-next')) && !(await page.isVisible('#btn-retry')), await page.textContent('#btn-next'));
+      await shot(page, 'pc-19-rank');
+      await page.click('#btn-stay');
+      await page.evaluate(() => window.__game.holdTour(false));
+      await page.waitForTimeout(6000);
+      t = await page.evaluate(() => ({ ...window.__game.tour, course: window.__game.courseId }));
+      check('연속 주행: "여기서 멈추기"를 누르면 넘어가지 않는다', !t.counting && t.course === 'city' && (await page.isVisible('#btn-retry')) && !(await page.isVisible('#btn-next')));
+      // 옵션을 끄면 경쟁 차도, 자동 넘김도 없다
+      await page.click('#btn-garage');
+      await page.click('#opt-rivals');
+      await page.click('#opt-tour');
+      await page.click('#btn-start');
+      await page.evaluate(() => window.__game.setTimeScale(0));
+      await frames(page, 2);
+      const hidden = !(await page.isVisible('#place'));
+      await runUntil(page, 'g.phase !== "running"');
+      await page.evaluate(() => window.__game.setTimeScale(1));
+      await waitResult(page);
+      t = await page.evaluate(() => window.__game.tour);
+      check('옵션: 끄면 순위·순위표·자동 넘김이 없다', hidden && (await rankRows(page)).length === 0 && !t.counting && (await page.isVisible('#btn-retry')), await page.textContent('#result-lead'));
+      const saved = await page.evaluate(() => [localStorage.getItem('faultline.rivals'), localStorage.getItem('faultline.tour')].join());
+      check('옵션: 고른 값이 기기에 남는다', saved === 'off,off', saved);
+      await context.close();
+    }
+    {
+      const { context, page } = await open('폰 연속', PHONE, '?bot&tour=on&course=moon');
+      await page.click('#btn-start');
+      await page.evaluate(() => window.__game.setTimeScale(0));
+      await runUntil(page, 'g.phase !== "running"');
+      await page.evaluate(() => window.__game.setTimeScale(1));
+      await waitResult(page);
+      const order = (await rankRows(page)).map((r) => r.me);
+      const fits = await page.evaluate(() => [...document.querySelectorAll('#result .panel button:not([hidden]), #result-hint, #result-rank li')].every((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 0.5; }));
+      check('폰 연속: 순위표와 버튼이 한 화면에 들어온다', fits && order.length === 5);
+      await page.evaluate(() => window.__game.holdTour(true));
+      await shot(page, 'phone-12-rank');
+      await page.evaluate(() => window.__game.holdTour(false));
+      // 기다리면 다음 코스가 열리고 저절로 출발한다. 출발 순번 = 방금 통과한 순위
+      await page.waitForFunction(() => window.__game && window.__game.courseId === 'planet' && window.__game.game.phase === 'running', null, { timeout: 120000 });
+      const t = await page.evaluate(() => ({ ...window.__game.tour, start: document.getElementById('start').hidden, hud: !document.getElementById('hud').hidden }));
+      check('폰 연속: 다음 코스(붉은 행성)가 저절로 출발한다', t.start && t.hud && t.count === 1, `연속 ${t.count}`);
+      check('폰 연속: 통과 순위가 다음 코스의 출발 순번', t.grid.indexOf('me') === order.indexOf(true), t.grid.join(' '));
+      await page.evaluate(() => window.__game.setTimeScale(0));
+      await runUntil(page, 'g.time > 1.2');
+      await page.evaluate(() => window.__game.settleCamera());
+      await frames(page, 2);
+      await shot(page, 'phone-13-next-course');
+      await context.close();
+    }
+  },
+
   async soundAndGauges() {
     for (const [label, opt, tag] of [['PC', PC, 'pc'], ['폰', PHONE, 'phone']]) {
       const { context, page } = await open(`${label} 소리`, opt, '?bot');

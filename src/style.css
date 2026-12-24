@@ -1202,3 +1202,15 @@ body.boosting .boost {
     margin-top: 5px;
   }
 }
+
+/* 연속 주행으로 다음 코스를 불러오는 동안: 차 고르는 칸을 감춘다 */
+body.touring .garage-panel,
+body.touring .car-arrow,
+body.touring .garage-tools,
+body.touring .garage-help,
+body.touring .course-open {
+  display: none;
+}
+body.touring .garage {
+  background: rgba(14, 11, 8, 0.82);
+}

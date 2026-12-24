@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. **부스터 연출·경쟁 차량·순위·연속 주행을 만드는 중.** 실제 기기의 fps 수치는 아직 받지 못했다.
+- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. **부스터 연출·경쟁 차량(5대 순위)·연속 주행을 만들었고 승인 대기.** 실제 기기의 fps 수치는 아직 받지 못했다.
 
 ## 실행·확인
 
@@ -17,7 +17,7 @@ node tools/capture.mjs <폴더> --hires  # 같은 확인을 2배 해상도 캡�
 node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리기
 ```
 
-- 주소 뒤에 `?q=high|medium|low` 로 화질, `?scale=1` 로 해상도 고정(자동 조절 끔), `?touch` 로 PC에서도 터치 버튼 표시, `?bot` 으로 자동 운전, `?course=<courses.json의 id>` 로 코스.
+- 주소 뒤에 `?q=high|medium|low` 로 화질, `?scale=1` 로 해상도 고정(자동 조절 끔), `?touch` 로 PC에서도 터치 버튼 표시, `?bot` 으로 자동 운전, `?course=<courses.json의 id>` 로 코스, `?rivals=off`·`?tour=off` 로 경쟁 차량·연속 주행 끔.
 - 점검용으로 `window.__game` (game, warp(거리), fastForward(초), setBot, setTimeScale)이 열려 있다. 게임 로직에서는 쓰지 않는다.
 
 ## 폴더
@@ -42,6 +42,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/ruins.js` | 길가 건물이 언제 얼마나 기울어지는지. three.js 없음 |
 | `src/director.js`, `src/cineCamera.js` | 점프 슬로모션·앞모습 카메라, 도착 카메라. director는 three.js 없음 |
 | `src/shards.js`, `src/boostFx.js` | 부스터로 부술 때 튀는 조각·불꽃 / 부스터 연출(보호막·충격파·빛줄기, 수치는 `vfx.json`의 `boost`) |
+| `src/rivals.js`, `src/rivalView.js` | 경쟁 차 4대의 빠르기·피하기·출발 순번·순위(`data/rivals.json`, three.js 없음) / 그리기. 연속 주행은 `main.js` |
 | `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라, 후처리, 추격 카메라 |
 | `src/dragSteer.js` | 화면을 누른 채 좌우로 끄는 조향 계산 (감도는 `data/controls.json`). three.js 없음 |
 | `src/input.js`, `src/hud.js`, `src/shared.js` | 입력, 화면 표시, 공용 셰이더·텍스처 |
@@ -49,7 +50,6 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `vendor/three/` | Three.js 사본 (MIT). 수정하지 않는다 |
 
 ## 작업 규칙
-
 - 코드 수정 전에 계획(바꿀 파일·이유·위험)을 짧게 보여준다. 사용자가 "바로 진행"이라고 했으면 기다리지 않는다.
 - 한 번에 기능 하나. 끝나면 실제로 실행해 확인하고 커밋한다.
 - 차·속도·확률·화질 숫자는 코드에 박지 않고 `data/*.json`에 둔다.
