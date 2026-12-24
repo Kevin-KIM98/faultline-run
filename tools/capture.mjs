@@ -684,7 +684,7 @@ const scenarios = {
       if (h !== 348) await page.tap('#car-next'); // 세 번 넘기면 네 번째 차
       await frames(page, 2);
       const bad = await page.evaluate(() => {
-        const ids = ['.garage-title h1', '#start-status', '#course-open', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
+        const ids = ['.garage-title h1', '#start-status', '#course-open', '#opt-rivals', '#opt-tour', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
         const r = ids.map((q) => [q, document.querySelector(q).getBoundingClientRect()]);
         const out = r.filter(([, a]) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight).map(([q]) => `${q} 화면 밖`);
         for (let i = 0; i < r.length; i++) for (let k = i + 1; k < r.length; k++) {

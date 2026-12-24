@@ -1,0 +1,18 @@
+{
+  "_comment": "경쟁 차량 (src/rivals.js). base + addSec = 출발선에서 도착까지 걸리는 시간의 목표. formSec = 판마다 달라지는 폭. launchSec = 속도가 붙는 데 걸리는 시간. wobble = 달리는 동안 빨라졌다 느려지는 정도.",
+  "gridSpacingM": 9,
+  "launchSec": 5,
+  "formSec": 0.8,
+  "wobble": 0.004,
+  "jumpHeightM": 2.4,
+  "showWithinM": 420,
+  "dodge": { "lookM": 85, "lateralMs": 7.5, "holdSec": 0.35, "marginM": 1.25 },
+  "bump": { "lengthM": 4.8, "widthM": 2.0, "pushMs": 6, "lostSec": 0.6, "againSec": 1.5 },
+  "defaultGrid": ["red", "blue", "green", "violet", "me"],
+  "cars": [
+    { "id": "red", "name": "레드", "shape": "aftershock", "paint": "#c4161c", "color": "#ff5a4f", "base": "threeStarSec", "addSec": -0.5 },
+    { "id": "blue", "name": "블루", "shape": "surge", "paint": "#1650c8", "color": "#5aa2ff", "base": "twoStarSec", "addSec": -0.5 },
+    { "id": "green", "name": "그린", "shape": "bedrock", "paint": "#1f8a3c", "color": "#5fd67c", "base": "twoStarSec", "addSec": 2 },
+    { "id": "violet", "name": "바이올렛", "shape": "fault", "paint": "#7a2fc0", "color": "#c08cff", "base": "twoStarSec", "addSec": 5 }
+  ]
+}

@@ -2,7 +2,8 @@
 const AHEAD = 380; // 보여 줄 앞쪽 거리(m)
 const BEHIND = 90;
 
-export function createMinimap(canvas, { game, track }) {
+// rivals: 경쟁 차량 (없어도 된다)
+export function createMinimap(canvas, { game, track, rivals }) {
   const g = canvas.getContext('2d');
   const roadW = track.lanes * track.laneWidthM;
   const pts = [];
@@ -66,6 +67,7 @@ export function createMinimap(canvas, { game, track }) {
       if (o.gone || o.hit || o.d < car.distance - 5) continue;
       mark(o.d, o.x, o.halfL * 2, o.type === 'blast' ? '#ff3b26' : o.type === 'traffic' ? '#e9e4da' : '#ff9a3c', o.type === 'blast' || o.type === 'log' ? (o.halfW / (roadW / 2)) * half * 2 : lane * 0.72);
     }
+    if (rivals && rivals.active) for (const r of rivals.list) mark(r.d, r.x, 6, r.color, lane * 0.5);
     // 끊긴 도로
     const gapS = course.jump.lip - car.distance;
     if (gapS < AHEAD && gapS > -BEHIND) {

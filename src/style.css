@@ -1101,3 +1101,104 @@ body.boosting .hud-speed .speed {
 body.boosting .boost {
   box-shadow: 0 0 14px rgba(70, 190, 255, 0.85);
 }
+
+/* ── 경쟁 차량: 주행 중 순위, 결과의 순위표, 시작 화면의 옵션 ───────────────── */
+.place {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  padding: 7px 11px;
+  border-radius: 999px;
+  color: #1b130c;
+  background: #ffc56e;
+  font-variant-numeric: tabular-nums;
+}
+.rank {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.rank li {
+  display: grid;
+  grid-template-columns: 1.6em 1fr auto;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.rank i {
+  font-style: normal;
+  font-weight: 800;
+}
+.rank li.me {
+  background: rgba(255, 197, 110, 0.24);
+  outline: 1px solid rgba(255, 197, 110, 0.7);
+}
+.garage-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.opt {
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 12px;
+  text-shadow: none;
+}
+.opt b {
+  margin-left: 4px;
+  color: rgba(255, 240, 220, 0.6);
+}
+.opt.on b {
+  color: #1a120c;
+}
+@media (max-height: 460px) {
+  /* 폰 가로: 순위표를 한 줄(다섯 칸)로 줄여 버튼까지 한 화면에 */
+  .rank {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .rank li {
+    grid-template-columns: auto 1fr;
+    gap: 0 5px;
+    padding: 3px 7px;
+    font-size: 11px;
+  }
+  .rank li b {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .rank li span {
+    grid-column: 1 / -1;
+    font-size: 12px;
+  }
+  .result h2 {
+    font-size: 26px;
+    margin: 0;
+    display: inline-block;
+  }
+  .result .stars {
+    display: inline-block;
+    font-size: 22px;
+    margin: 0 0 0 10px;
+    vertical-align: 3px;
+  }
+  .result .lead {
+    margin: 2px 0 0;
+  }
+  .result .stats {
+    margin: 6px 0 8px;
+    gap: 4px 14px;
+  }
+  .result .hint {
+    margin-top: 5px;
+  }
+}

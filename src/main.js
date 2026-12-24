@@ -5,6 +5,8 @@ import { createCarModel } from './carModel.js';
 import { buildCarConfig, carStats } from './cars.js';
 import { buildCourseConfig, buildCourseVfx } from './courses.js';
 import { setupCoursePicker } from './coursePicker.js';
+import { createRivals } from './rivals.js';
+import { createRivalView } from './rivalView.js';
 import { createBoostFx } from './boostFx.js';
 import { createWeather } from './weather.js';
 import { createWorld } from './world.js';
@@ -34,6 +36,8 @@ const BEST_KEY = 'faultline.best'; // 코스 1. 다른 코스는 뒤에 .코스i
 const COURSE_KEY = 'faultline.course';
 const SOUND_KEY = 'faultline.sound';
 const CAR_KEY = 'faultline.car';
+const RIVALS_KEY = 'faultline.rivals'; // 'off'면 경쟁 차량 없이
+const TOUR_KEY = 'faultline.tour'; // 'off'면 연속 주행 없이
 const statusEl = document.getElementById('start-status');
 const startBtn = document.getElementById('btn-start');
 
@@ -61,7 +65,7 @@ const store = {
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${(sec % 60).toFixed(2).padStart(5, '0')}`;
 
 async function boot() {
-  const [baseCar, carList, track, quality, baseCourse, courseList, controls, baseVfx, audioCfg, scenery] = await Promise.all(['car', 'cars', 'track', 'quality', 'course', 'courses', 'controls', 'vfx', 'audio', 'scenery'].map(loadJson));
+  const [baseCar, carList, track, quality, baseCourse, courseList, controls, baseVfx, audioCfg, scenery, rivalsCfg] = await Promise.all(['car', 'cars', 'track', 'quality', 'course', 'courses', 'controls', 'vfx', 'audio', 'scenery', 'rivals'].map(loadJson));
   const carCfgs = carList.cars.map((entry) => buildCarConfig(baseCar, entry));
 
   const isMobile = matchMedia('(pointer: coarse)').matches || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
@@ -92,6 +96,12 @@ async function boot() {
   const game = createGame({ carCfg: carCfgs[carIndex], track, courseCfg });
   const car = game.car;
   const course = game.course;
+  const rivals = createRivals({ game, track, cfg: rivalsCfg, stars: courseCfg.stars });
+  let rivalsOn = store.get(RIVALS_KEY) !== 'off';
+  let tourOn = store.get(TOUR_KEY) !== 'off';
+  let lastOrder = null; // 방금 판의 통과 순위
+  let gridOrder = null; // 출발 순번 (연속 주행에서는 앞 코스의 통과 순위)
+  let raceCount = 0;
   const bot = createBot(game, track);
   let botOn = params.has('bot');
 
@@ -153,6 +163,9 @@ async function boot() {
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
   const engine = createEngine(car, audioCfg.engine);
   const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off' });
+  const rivalView = createRivalView({ scene, rivals, carCfgs, cfg: rivalsCfg });
+  const placeEl = document.getElementById('place');
+  let shownPlace = 0;
   const boostFx = createBoostFx({ scene, cfg: vfxCfg.boost, vfx, widthM: baseCar.size.widthM });
   const fx = createEffects({
     cfg: vfxCfg,
@@ -166,7 +179,7 @@ async function boot() {
     look,
   });
   const hud = createHud({ course });
-  const minimap = createMinimap(document.getElementById('minimap'), { game, track });
+  const minimap = createMinimap(document.getElementById('minimap'), { game, track, rivals });
 
   // ── 화질 적용 (실행 중에도 바꿀 수 있다)
   let q = quality.levels[qualityName];
@@ -295,6 +308,8 @@ async function boot() {
     setPaused(false);
     boostFx.reset();
     game.start();
+    if (rivalsOn) rivals.start(gridOrder, courseCfg.seed + ++raceCount * 101);
+    else rivals.stop();
     topKmh = 0;
     perfTime = perfFrames = 0;
     resetView();
@@ -327,16 +342,36 @@ async function boot() {
     setPaused(false);
     started = false;
     game.ready();
+    rivals.stop();
     resetView();
     hud.hide();
     hud.setCine('');
     $('start').hidden = false;
   }
+  // 옵션: 경쟁 차량, 연속 주행 (기기에 저장)
+  const option = (id, key, get, set) => {
+    const btn = $(id);
+    const show = () => {
+      btn.querySelector('b').textContent = get() ? '켬' : '끔';
+      btn.classList.toggle('on', get());
+      btn.setAttribute('aria-pressed', get());
+    };
+    btn.addEventListener('click', () => {
+      set(!get());
+      store.set(key, get() ? 'on' : 'off');
+      audio.click();
+      show();
+    });
+    show();
+  };
+  option('opt-rivals', RIVALS_KEY, () => rivalsOn, (v) => (rivalsOn = v));
+  option('opt-tour', TOUR_KEY, () => tourOn, (v) => (tourOn = v));
   $('btn-garage').addEventListener('click', openGarage);
   $('btn-pause-garage').addEventListener('click', openGarage);
   function continueRun() {
     if (!game.canContinue) return;
     game.continueFromCheckpoint();
+    rivals.stop(); // 이어 하기는 순위를 매기지 않는다
     resetView();
   }
 
@@ -354,7 +389,25 @@ async function boot() {
     if (game.stars === 2 && game.durability < st.threeStarDurability) lack.push(`내구도 ${st.threeStarDurability} 이상으로`);
     return `별 ${game.stars + 1}개까지: ${lack.join(', ')}`;
   }
+  // 다섯 대의 순위표
+  function showRank(rows) {
+    const box = document.getElementById('result-rank');
+    box.hidden = !rows;
+    box.replaceChildren();
+    if (!rows) return;
+    rows.forEach((r, i) => {
+      const li = document.createElement('li');
+      li.classList.toggle('me', r.me);
+      const [pos, who, t] = ['i', 'b', 'span'].map((tag) => li.appendChild(document.createElement(tag)));
+      pos.textContent = r.time === null ? '-' : i + 1;
+      if (r.color) pos.style.color = r.color;
+      who.textContent = r.me ? `나 · ${carList.cars[carIndex].name}` : r.name;
+      t.textContent = r.time === null ? '탈락' : fmtTime(r.time);
+      box.appendChild(li);
+    });
+  }
   function showResult() {
+    const rank = rivals.active ? rivals.results() : null;
     const stats = [
       ['시간', fmtTime(game.time)],
       ['최고 속도', `${Math.round(topKmh)} km/h`],
@@ -377,7 +430,7 @@ async function boot() {
         success: true,
         kicker: `터널 진입 · ${carList.cars[carIndex].name}`,
         title: '탈출 성공',
-        lead: record,
+        lead: rank ? `${rivals.total}대 중 ${rivals.place}위 · ${record}` : record,
         stars: game.stars,
         stats,
         hint: nextStar(st),
@@ -398,6 +451,8 @@ async function boot() {
         hint: game.canContinue ? '이어 하기: 끊긴 도로 직전부터 다시 달립니다 (기록은 남지 않음).' : '',
       });
     }
+    showRank(rank);
+    if (rank && game.phase === 'finished') lastOrder = rank.map((r) => r.id);
   }
 
   const input = createInput({ onRestart: restart, onQuality: toggleQuality, onMute: toggleSound, onPause: () => !contextLost && setPaused(!paused), controls });
@@ -455,6 +510,11 @@ async function boot() {
     return target < car.x ? '◀ 왼쪽으로' : '오른쪽으로 ▶';
   }
   function handleEvents() {
+    for (const e of rivals.events.splice(0)) {
+      if (e.type !== 'bump') continue;
+      hud.toast(`${e.rival.name} 밀어내기!`, 'good');
+      chase.kick(0.4);
+    }
     for (const e of game.drainEvents()) {
       fx.onEvent(e);
       audio.onEvent(e);
@@ -485,6 +545,7 @@ async function boot() {
     const before = car.distance;
     const wasBoosting = car.boosting;
     game.update(dt, cmd);
+    rivals.update(dt);
     if (engine.update(dt) === 1) audio.shift();
     if (car.boosting && !wasBoosting) audio.boost();
     heading += course.curvatureAt(before) * (car.distance - before);
@@ -565,6 +626,13 @@ async function boot() {
     model.update(dt, car, time);
     const onRoad = course.groundAt(d) !== null;
     if (!onRoad) model.shadow.visible = false;
+    rivalView.update(dt, time, d, carZ, shared.uBend.value.x);
+    const place = started && rivals.active ? rivals.place : 0;
+    if (place !== shownPlace) {
+      shownPlace = place;
+      placeEl.hidden = !place;
+      placeEl.textContent = place ? `${place}위 / ${rivals.total}대` : '';
+    }
     boostFx.update(simDt, car, carZ, time);
     document.body.classList.toggle('boosting', car.boosting && started);
     chase.update(dt, car, carZ, time, danger, boostFx.kick);
@@ -592,7 +660,7 @@ async function boot() {
     spray.update(dt, wheels, car.speed, car.lateralVel);
     weather.update(started ? vfx.clock : time, car.speed, d);
 
-    road.renderReflection(renderer, scene, camera, [spray.points, weather.object, model.shadow, world.followers, boostFx.group]);
+    road.renderReflection(renderer, scene, camera, [spray.points, weather.object, model.shadow, world.followers, boostFx.group, ...rivalView.shadows]);
     carPos.set(car.x, 0.6 + Math.max(car.y, -6), carZ);
     // 화면이 빨려 들어가는 점: 평소엔 길 앞, 연출 카메라일 때는 차
     if (shot || !started) aheadPos.copy(carPos);
