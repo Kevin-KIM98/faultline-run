@@ -29,7 +29,8 @@ const server = http.createServer(async (req, res) => {
   }
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const root = `http://127.0.0.1:${server.address().port}/`; // 바깥 틀 (index.html)
+const base = `${root}game.html`; // 게임 화면만. 점검용 window.__game이 여기에 있다
 await mkdir(OUT, { recursive: true });
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -664,6 +665,56 @@ const scenarios = {
       await shot(page, 'phone-13-next-course');
       await context.close();
     }
+  },
+
+  // 바깥 틀(index.html): 코스가 바뀌어도 소리 장치가 그대로 남아, 다시 누르지 않아도 소리가 난다
+  async shell() {
+    const context = await browser.newContext(PHONE);
+    const page = await context.newPage();
+    page.setDefaultTimeout(180000);
+    page.on('console', (m) => m.type() === 'error' && report.errors.push(`[틀] console: ${m.text()}`));
+    page.on('pageerror', (e) => report.errors.push(`[틀] pageerror: ${e.message}`));
+    page.on('response', (r) => r.status() >= 400 && report.errors.push(`[틀] http ${r.status()}: ${r.url()}`));
+    await page.goto(`${root}?bot&tour=on&scale=1&q=low&course=moon`);
+    const inner = (fn, arg) => page.evaluate(([src, arg]) => new Function('w', 'arg', `return (${src})(w, arg)`)(document.getElementById('frame').contentWindow, arg), [fn.toString(), arg]);
+    await page.waitForFunction(() => {
+      const w = document.getElementById('frame').contentWindow;
+      return w.__game && !w.document.getElementById('btn-start').disabled;
+    });
+    check('틀: 주소의 값이 게임으로 넘어간다', (await inner((w) => w.__game.courseId)) === 'moon');
+    check('틀: 화면 가장자리 여백을 게임에 알려 준다', (await inner((w) => w.document.documentElement.style.getPropertyValue('--sa-left'))) === '0px');
+    const frame = page.frames().find((f) => f.url().includes('game.html'));
+    await frame.click('#btn-start');
+    await page.waitForFunction(() => window.__faultlineHost.ctx && window.__faultlineHost.ctx.state === 'running');
+    const first = await page.evaluate(() => {
+      const h = window.__faultlineHost;
+      h.ctx.__first = true; // 같은 소리 장치가 다음 코스에서도 쓰이는지 보려고 표시해 둔다
+      return { nodes: h.nodes.length, sources: h.sources.length };
+    });
+    check('틀: 소리 장치를 틀이 쥔다', first.nodes === 2 && first.sources > 0, `돌고 있는 소리 ${first.sources}개`);
+    await inner((w) => {
+      const G = w.__game;
+      G.setTimeScale(0);
+      for (let i = 0; i < 20000 && G.game.phase === 'running'; i++) G.fastForward(1 / 60);
+      G.setTimeScale(1);
+    });
+    // 아무것도 누르지 않고 기다린다 → 다음 코스가 열리고 소리가 바로 난다
+    await page.waitForFunction(() => {
+      const w = document.getElementById('frame').contentWindow;
+      return w.__game && w.__game.courseId === 'planet' && w.__game.game.phase === 'running';
+    });
+    let level = 0;
+    for (let i = 0; i < 20 && level < 0.002; i++) {
+      await page.waitForTimeout(150);
+      level = Math.max(level, await inner((w) => w.__game.audio.level()));
+    }
+    const next = await page.evaluate(() => {
+      const h = window.__faultlineHost;
+      return { same: h.ctx.__first === true, state: h.ctx.state, nodes: h.nodes.length, sources: h.sources.length };
+    });
+    check('틀: 다음 코스에서 누르지 않아도 소리가 난다', next.same && next.state === 'running' && level >= 0.002 && (await inner((w) => w.__game.audio.running)), `음량 ${level.toFixed(3)}`);
+    check('틀: 앞 코스의 소리는 끊고 새 코스의 소리만 남는다', next.nodes === 2 && next.sources === first.sources, `돌고 있는 소리 ${next.sources}개`);
+    await context.close();
   },
 
   async soundAndGauges() {

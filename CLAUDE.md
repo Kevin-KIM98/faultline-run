@@ -10,7 +10,7 @@
 ## 실행·확인
 
 ```bash
-python3 -m http.server 8080        # http://localhost:8080 (file:// 로는 열리지 않음)
+python3 -m http.server 8080        # http://localhost:8080 (file:// 로는 안 열림). 게임만: /game.html
 node --test tests/*.test.mjs       # 차 수치 + 코스 규칙 검증 (자동 운전 완주 포함, 약 2분)
 node tools/capture.mjs <폴더>          # PC·폰으로 완주·실패·조작 확인 + 캡처 + 콘솔 오류 수 (전체 10분 이상)
 node tools/capture.mjs <폴더> --hires  # 같은 확인을 2배 해상도 캡처로 (사용자에게 보여 줄 때)
@@ -18,13 +18,14 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 ```
 
 - 주소 뒤에 `?q=high|medium|low` 로 화질, `?scale=1` 로 해상도 고정(자동 조절 끔), `?touch` 로 PC에서도 터치 버튼 표시, `?bot` 으로 자동 운전, `?course=<courses.json의 id>` 로 코스, `?rivals=off`·`?tour=off` 로 경쟁 차량·연속 주행 끔.
-- 점검용으로 `window.__game` (game, warp(거리), fastForward(초), setBot, setTimeScale)이 열려 있다. 게임 로직에서는 쓰지 않는다.
+- 점검용으로 `game.html` 쪽에 `window.__game` (game, warp(거리), fastForward(초), setBot, setTimeScale)이 열려 있다. 게임 로직에서는 쓰지 않는다.
 
 ## 폴더
 
 | 위치 | 내용 |
 |---|---|
-| `index.html`, `src/style.css` | 화면 틀, 주행 화면 표시, 터치 버튼, 시작 화면 |
+| `index.html` | 바깥 틀. `game.html`을 안에서 열고 소리 장치(`__faultlineHost`)·전체 화면을 쥔다 → 코스를 바꿔도 소리가 안 끊긴다 |
+| `game.html`, `src/style.css` | 게임 화면(혼자서도 열린다), 주행 화면 표시, 터치 버튼, 시작 화면 |
 | `src/main.js` | 부팅, 게임 루프(물리 1/120초 고정), 화질 전환, 300m 되감기, 결과 화면·최고 기록 |
 | `src/game.js`, `src/course.js` | 한 판의 규칙(붕괴 추격·충돌·점프·승패·이어 하기)과 코스(구간·커브·장애물 배치), 자동 운전. three.js 없음 → node 테스트 |
 | `src/courses.js`, `src/palettes.js`, `src/looks.js` | 코스 12개: 공통 규칙에 `courses.json`의 값을 덮어쓰기 / 코스별 색·하늘·날씨 값 / 그 값을 셰이더로 |
@@ -64,7 +65,6 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 - 외부 CDN에 기대지 않는다. 필요한 라이브러리는 `vendor/`에 둔다.
 
 ## 코드에서 알아둘 것
-
 - 좌표: 앞 = -Z, 오른쪽 = +X, 노면 = y 0. 차는 늘 z -300~0 안에 있고 300m를 넘으면 좌표를 되감는다.
   → 풍경·노면 무늬는 300m마다 똑같이 되풀이돼야 한다 (노이즈 나눗값이 300의 약수인 이유).
 - 색은 선형 HDR로 그린 뒤 `src/post.js` 마지막 단계에서 톤 매핑·색보정·sRGB 변환을 한 번에 한다.

@@ -19,7 +19,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader', '-
 for (const c of list.filter((x) => !ids.length || ids.includes(x.id))) {
   const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   page.setDefaultTimeout(90000);
-  await page.goto(`http://localhost:${port}/?scale=1&bot&q=high&course=${c.id}`);
+  await page.goto(`http://localhost:${port}/game.html?scale=1&bot&q=high&course=${c.id}`);
   await page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled);
   await page.click('#btn-start');
   await page.evaluate(async (d) => {

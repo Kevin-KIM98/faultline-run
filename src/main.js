@@ -544,13 +544,18 @@ async function boot() {
     else restart();
   });
   const fullBtn = document.getElementById('btn-full');
-  if (document.fullscreenEnabled && isMobile) {
+  // 바깥 틀 안에서는 틀을 전체 화면으로 만든다 → 코스를 바꿔도 풀리지 않는다
+  let fsDoc = document;
+  try {
+    if (parent !== window && parent.__faultlineHost) fsDoc = parent.document;
+  } catch (_) {}
+  if (fsDoc.fullscreenEnabled && isMobile) {
     fullBtn.hidden = false;
     fullBtn.addEventListener('click', async () => {
       try {
-        if (document.fullscreenElement) await document.exitFullscreen();
+        if (fsDoc.fullscreenElement) await fsDoc.exitFullscreen();
         else {
-          await document.documentElement.requestFullscreen();
+          await fsDoc.documentElement.requestFullscreen();
           if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
         }
       } catch (_) {
@@ -562,17 +567,15 @@ async function boot() {
     document.getElementById('start').hidden = true;
     hud.show(isMobile || params.has('touch'));
     started = true;
+    audio.start(); // 바깥 틀 안에서는 소리 장치가 켜진 채 남아 있어 누르지 않아도 바로 난다
     if (autoStart) {
-      // 누르지 않고 시작했으므로 소리는 처음 누르는 순간에 켠다 (브라우저 규칙)
+      // 틀 없이 game.html만 연 경우: 브라우저가 막으면 처음 누르는 순간에 켠다
       const wake = () => {
         for (const type of ['pointerup', 'touchend', 'mousedown', 'keydown']) removeEventListener(type, wake, true);
         audio.start();
       };
       for (const type of ['pointerup', 'touchend', 'mousedown', 'keydown']) addEventListener(type, wake, true);
-    } else {
-      audio.start();
-      audio.click();
-    }
+    } else audio.click();
     autoStart = false;
     restart();
   });

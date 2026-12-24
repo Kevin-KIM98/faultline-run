@@ -4,6 +4,16 @@ import { makeSounds, makeImpulse } from './synth.js';
 
 const RATE = 32000;
 
+// 게임이 바깥 틀(index.html) 안에서 돌면 소리 장치를 틀에 맡긴다.
+// 코스를 바꾸면 게임 화면은 다시 열리지만 틀은 남으므로, 다시 누르지 않아도 소리가 이어진다.
+function findHost() {
+  try {
+    return window.parent !== window && window.parent.__faultlineHost ? window.parent.__faultlineHost : null;
+  } catch (_) {
+    return null; // 다른 사이트에 끼워 넣어진 경우
+  }
+}
+
 export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
   const car = game.car;
   let ctx = null;
@@ -12,6 +22,8 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
   let mute = muted;
   let failed = false;
   let sounds = null; // 만들어 둔 파형
+  const host = findHost();
+  if (host) addEventListener('pagehide', () => host.release()); // 이 화면이 닫히면 틀에 꽂아 둔 소리를 뺀다
 
   const smooth = (param, v, sec = 0.05) => param.setTargetAtTime(v, ctx.currentTime, sec);
   const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -36,6 +48,10 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
     limiter.attack.value = 0.003;
     limiter.release.value = 0.18;
     limiter.connect(out).connect(ctx.destination);
+    if (host) {
+      host.release(); // 앞 코스의 소리가 남아 있으면 끊는다
+      host.nodes.push(out, limiter);
+    }
     const meter = ctx.createAnalyser(); // 점검용 음량계
     out.connect(meter);
     const bus = ctx.createBiquadFilter(); // 슬로모션 때 먹먹해지는 문
@@ -62,6 +78,7 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
       gain.gain.value = 0;
       src.connect(filter).connect(gain).connect(bus);
       src.start(0, Math.random() * buffer.duration);
+      if (host) host.sources.push(src);
       return { src, filter, gain };
     };
     // 배기관 울림: 회전수가 바뀌어도 그대로인 울림이 있어야 차 소리처럼 들린다
@@ -159,8 +176,8 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
       try {
         if (!ctx) {
           const Ctx = window.AudioContext || window.webkitAudioContext;
-          if (!Ctx) throw new Error('소리를 지원하지 않는 브라우저');
-          ctx = new Ctx();
+          if (!host && !Ctx) throw new Error('소리를 지원하지 않는 브라우저');
+          ctx = host ? host.context() : new Ctx();
           build();
         }
         if (ctx.state !== 'running') ctx.resume();

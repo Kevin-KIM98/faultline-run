@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#120c0a" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <title>FAULTLINE RUN — 시험판</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script>
+      // 바깥 틀(index.html) 안에서 열렸으면 화면 가장자리 여백을 틀에서 받는다
+      try {
+        if (parent !== window && parent.__faultlineHost) parent.__faultlineHost.safeArea(document.documentElement);
+      } catch (_) {}
+    </script>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+    <!-- 연출 카메라 때 위아래 검은 띠 -->
+    <div id="cine-bars" aria-hidden="true"></div>
+
+    <!-- 주행 화면 표시 -->
+    <div id="hud" hidden>
+      <div class="hud-top-left">
+        <span class="badge">시험판</span>
+        <span id="fps" class="fps">-- fps</span>
+        <span id="place" class="place" hidden></span>
+      </div>
+      <div class="hud-top-right">
+        <button id="btn-sound" type="button" class="chip" data-sound>소리 <b>켬</b></button>
+        <button id="btn-quality" type="button" class="chip">화질 <b id="quality-label">-</b></button>
+        <button id="btn-full" type="button" class="chip" hidden>전체 화면</button>
+        <button id="btn-pause" type="button" class="chip">멈춤</button>
+      </div>
+      <!-- 진행 막대: 붉은 부분이 무너진 구간, 흰 표시가 내 차 -->
+      <div class="hud-progress">
+        <div class="prog-info">
+          <span id="gap" class="gap">붕괴 <b id="gap-num">120</b>m 뒤</span>
+          <span id="section" class="section">도심</span>
+          <span class="remain">터널까지 <b id="remain">4200</b>m</span>
+        </div>
+        <div class="prog-bar">
+          <div id="prog-ticks"></div>
+          <div id="prog-collapse" class="prog-collapse"></div>
+          <div id="prog-car" class="prog-car"></div>
+        </div>
+      </div>
+      <div class="hud-durability">
+        <span>내구도 <b id="dur-num">100</b></span>
+        <div class="dur-bar"><div id="dur-fill" class="dur-fill"></div></div>
+      </div>
+      <div id="notice" class="notice" hidden></div>
+      <div id="toast" class="toast"></div>
+      <div id="hit-flash" class="hit-flash"></div>
+      <canvas id="minimap" class="minimap" aria-hidden="true"></canvas>
+      <div id="air" class="air" hidden><small>점프 거리</small><b id="air-num">0</b> m</div>
+      <div class="hud-speed">
+        <div id="rpm" class="rpm" aria-hidden="true"></div>
+        <div class="speed-row">
+          <span id="gear" class="gear">1</span>
+          <span id="speed" class="speed">0</span>
+          <span class="unit">km/h</span>
+        </div>
+        <span class="boost-label" id="boost-label">부스터</span>
+        <div class="boost" id="boost">
+          <div class="boost-fill" id="boost-fill"></div>
+        </div>
+      </div>
+      <div id="drift-tag" class="drift-tag">드리프트 충전 중</div>
+    </div>
+
+    <!-- 드래그 조향 표시: 누른 자리에 나타난다 -->
+    <div id="drag-ring" class="drag-ring"><i id="drag-knob"></i></div>
+
+    <!-- 폰 조작 버튼 -->
+    <div id="touch" hidden>
+      <div id="drag-hint" class="drag-hint"><span>◀</span> 화면을 누른 채 좌우로 움직여 조향 <span>▶</span></div>
+      <div class="pad pad-right">
+        <button type="button" class="tbtn tbtn-boost" data-action="boost" aria-label="부스터">부스터</button>
+        <button type="button" class="tbtn tbtn-brake" data-action="brake" aria-label="브레이크·드리프트">브레이크<small>드리프트</small></button>
+      </div>
+    </div>
+
+    <!-- 결과 화면 -->
+    <div id="result" class="overlay result" hidden>
+      <div class="panel">
+        <p class="kicker" id="result-kicker"></p>
+        <h2 id="result-title"></h2>
+        <p class="stars" id="result-stars" hidden></p>
+        <p class="lead" id="result-lead"></p>
+        <ol class="rank" id="result-rank" hidden></ol>
+        <dl class="stats" id="result-stats"></dl>
+        <div class="result-buttons">
+          <button id="btn-continue" type="button" class="start-btn" hidden>이어 하기</button>
+          <button id="btn-next" type="button" class="start-btn" hidden>다음 코스</button>
+          <button id="btn-stay" type="button" class="start-btn ghost" hidden>여기서 멈추기</button>
+          <button id="btn-retry" type="button" class="start-btn">다시 하기</button>
+          <button id="btn-garage" type="button" class="start-btn ghost">차·코스 바꾸기</button>
+        </div>
+        <p class="hint" id="result-hint"></p>
+        <p class="hint perf" id="result-perf"></p>
+      </div>
+    </div>
+
+    <!-- 멈춤 화면 -->
+    <div id="pause" class="overlay result" hidden>
+      <div class="panel">
+        <h2 id="pause-title">잠시 멈춤</h2>
+        <p class="lead" id="pause-lead"></p>
+        <div class="result-buttons">
+          <button id="btn-resume" type="button" class="start-btn">계속하기</button>
+          <button id="btn-restart" type="button" class="start-btn ghost">처음부터</button>
+          <button id="btn-pause-garage" type="button" class="start-btn ghost">차·코스 바꾸기</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 시작 화면: 왼쪽은 세워 둔 차, 오른쪽은 고르기 -->
+    <div id="start" class="overlay garage">
+      <div class="garage-title">
+        <p class="kicker">시험판</p>
+        <h1>FAULTLINE RUN</h1>
+        <p class="lead" id="start-status">불러오는 중…</p>
+        <button type="button" id="course-open" class="course-open" aria-haspopup="dialog">
+          <img id="course-thumb" alt="" width="96" height="54" />
+          <span><small id="course-count"></small><b id="course-name">-</b></span>
+          <em>코스 바꾸기</em>
+        </button>
+        <div class="garage-tools" role="group" aria-label="옵션">
+          <button type="button" id="opt-rivals" class="seg opt">경쟁 차량 <b>켬</b></button>
+          <button type="button" id="opt-tour" class="seg opt">연속 주행 <b>켬</b></button>
+        </div>
+      </div>
+      <button id="car-prev" type="button" class="car-arrow car-prev" aria-label="이전 차">◀</button>
+      <button id="car-next" type="button" class="car-arrow car-next" aria-label="다음 차">▶</button>
+      <div class="panel garage-panel">
+        <p class="car-count" id="car-count"></p>
+        <h2 class="car-name"><span id="car-name">-</span> <small id="car-english"></small></h2>
+        <p class="car-desc" id="car-desc"></p>
+        <dl class="car-stats" id="car-stats"></dl>
+        <button id="btn-start" type="button" class="start-btn" disabled>시작</button>
+        <p class="best" id="best-record" hidden></p>
+        <div class="quality-pick" role="group" aria-label="화질과 소리">
+          <span>화질</span>
+          <button type="button" class="seg" data-quality="high">높음</button>
+          <button type="button" class="seg" data-quality="medium">보통</button>
+          <button type="button" class="seg" data-quality="low">낮음</button>
+          <button type="button" class="seg" data-sound>소리 <b>켬</b></button>
+        </div>
+      </div>
+      <div class="garage-help">
+        <div class="controls controls-pc">
+          <span><kbd>←</kbd><kbd>→</kbd> 조향 (마우스 끌기도 가능)</span>
+          <span><kbd>↓</kbd> / <kbd>Space</kbd> 브레이크·드리프트</span>
+          <span><kbd>Shift</kbd> 부스터 (무적)</span>
+          <span><kbd>P</kbd> 멈춤 · <kbd>R</kbd> 다시 · <kbd>Q</kbd> 화질 · <kbd>M</kbd> 소리</span>
+        </div>
+        <div class="controls controls-touch">
+          <span><b>화면을 누른 채 좌우로</b> 조향</span>
+          <span><b>브레이크</b> + 조향 = 드리프트</span>
+          <span><b>부스터</b> 켜진 동안 무적</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 코스 고르기 -->
+    <div id="courses" class="overlay courses" role="dialog" aria-modal="true" aria-labelledby="courses-title" hidden>
+      <div class="courses-head">
+        <h2 id="courses-title">코스 고르기</h2>
+        <button type="button" id="courses-close" class="seg">닫기</button>
+      </div>
+      <div class="courses-grid" id="course-pick"></div>
+    </div>
+
+    <div id="rotate" class="overlay rotate">
+      <div class="panel"><h2>화면을 가로로 돌려 주세요</h2></div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

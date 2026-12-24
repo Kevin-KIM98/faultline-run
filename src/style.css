@@ -48,13 +48,13 @@ button {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  --pad-x: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --pad-x: max(14px, var(--sa-left, env(safe-area-inset-left)), var(--sa-right, env(safe-area-inset-right)));
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
 }
 .hud-top-left,
 .hud-top-right {
   position: absolute;
-  top: max(10px, env(safe-area-inset-top));
+  top: max(10px, var(--sa-top, env(safe-area-inset-top)));
   display: flex;
   gap: 8px;
   align-items: center;
@@ -96,7 +96,7 @@ button {
 .hud-speed {
   position: absolute;
   left: 50%;
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(12px, var(--sa-bottom, env(safe-area-inset-bottom)));
   transform: translateX(-50%);
   width: min(300px, 36vw);
   text-align: center;
@@ -186,15 +186,15 @@ button {
 }
 .pad {
   position: absolute;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(16px, var(--sa-bottom, env(safe-area-inset-bottom)));
   display: flex;
   gap: 14px;
   pointer-events: none;
 }
 .drag-hint {
   position: absolute;
-  left: max(18px, env(safe-area-inset-left));
-  bottom: max(26px, env(safe-area-inset-bottom));
+  left: max(18px, var(--sa-left, env(safe-area-inset-left)));
+  bottom: max(26px, var(--sa-bottom, env(safe-area-inset-bottom)));
   max-width: 34vw;
   padding: 10px 16px;
   border-radius: 14px;
@@ -233,7 +233,7 @@ button {
   background: rgba(255, 215, 154, 0.75);
 }
 .pad-right {
-  right: max(18px, env(safe-area-inset-right));
+  right: max(18px, var(--sa-right, env(safe-area-inset-right)));
   flex-direction: column;
   align-items: flex-end;
   gap: 12px;
@@ -422,7 +422,7 @@ kbd {
 /* ── M2: 진행 막대, 내구도, 안내, 결과 화면 ───────────────── */
 .hud-progress {
   position: absolute;
-  top: calc(10px + env(safe-area-inset-top));
+  top: calc(10px + var(--sa-top, env(safe-area-inset-top)));
   left: 50%;
   width: min(46vw, 560px);
   transform: translateX(-50%);
@@ -487,8 +487,8 @@ kbd {
 }
 .hud-durability {
   position: absolute;
-  left: calc(16px + env(safe-area-inset-left));
-  top: calc(44px + env(safe-area-inset-top));
+  left: calc(16px + var(--sa-left, env(safe-area-inset-left)));
+  top: calc(44px + var(--sa-top, env(safe-area-inset-top)));
   width: 132px;
   font-size: 12px;
   color: rgba(255, 240, 220, 0.85);
@@ -726,7 +726,7 @@ body[data-cine='finish'] #touch {
 .minimap {
   position: absolute;
   left: var(--pad-x);
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(16px, var(--sa-bottom, env(safe-area-inset-bottom)));
   width: 104px;
   height: 172px;
   border-radius: 10px;
@@ -736,7 +736,7 @@ body[data-cine='finish'] #touch {
 /* 폰: 왼손이 화면 왼쪽 아래를 쓰므로 내구도 아래에 작게 둔다 */
 @media (pointer: coarse) {
   .minimap {
-    top: calc(84px + env(safe-area-inset-top));
+    top: calc(84px + var(--sa-top, env(safe-area-inset-top)));
     bottom: auto;
     width: 62px;
     height: min(118px, 30vh);
@@ -781,7 +781,7 @@ body[data-cine='finish'] #touch {
   display: block;
   padding: 0;
   background: linear-gradient(90deg, rgba(14, 11, 8, 0) 45%, rgba(14, 11, 8, 0.5)), linear-gradient(180deg, rgba(14, 11, 8, 0.82), rgba(14, 11, 8, 0.6) 16%, rgba(14, 11, 8, 0) 40%, rgba(14, 11, 8, 0) 70%, rgba(14, 11, 8, 0.7));
-  --pad: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --pad: max(18px, var(--sa-left, env(safe-area-inset-left)), var(--sa-right, env(safe-area-inset-right)));
   --panel: clamp(296px, 30vw, 380px);
 }
 .garage-title {
@@ -896,7 +896,7 @@ body[data-cine='finish'] #touch {
   position: absolute;
   left: var(--pad);
   right: calc(var(--panel) + var(--pad) + 16px);
-  bottom: max(12px, env(safe-area-inset-bottom));
+  bottom: max(12px, var(--sa-bottom, env(safe-area-inset-bottom)));
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.8);
 }
 .garage-help .controls {
@@ -990,7 +990,7 @@ body[data-cine='finish'] #touch {
   align-items: stretch;
   gap: 10px;
   overflow-y: auto;
-  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+  padding: max(12px, var(--sa-top, env(safe-area-inset-top))) max(18px, var(--sa-right, env(safe-area-inset-right))) max(12px, var(--sa-bottom, env(safe-area-inset-bottom))) max(18px, var(--sa-left, env(safe-area-inset-left)));
   background: rgba(12, 9, 8, 0.93);
 }
 .courses[hidden] {
@@ -1075,8 +1075,8 @@ body[data-cine='finish'] #touch {
 @media (max-height: 430px) {
   .courses {
     gap: 6px;
-    padding-top: max(6px, env(safe-area-inset-top));
-    padding-bottom: max(6px, env(safe-area-inset-bottom));
+    padding-top: max(6px, var(--sa-top, env(safe-area-inset-top)));
+    padding-bottom: max(6px, var(--sa-bottom, env(safe-area-inset-bottom)));
   }
   /* 주소창 때문에 낮아진 화면에서도 세 줄이 다 보이게 남은 높이를 나눠 쓴다. 더 낮으면 밀어서 본다 */
   .courses-grid {
