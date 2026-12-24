@@ -725,6 +725,37 @@ const scenarios = {
     await context.close();
   },
 
+  // 배경 음악: 주행·시작 화면에서 흐르고, 버튼으로 꺼지며, 소리를 끄면 함께 꺼진다
+  async music() {
+    for (const [label, opt] of [['PC', PC], ['폰', PHONE]]) {
+      const { context, page } = await open(`${label} 음악`, opt, '?course=neon');
+      const level = async (fn = 'musicLevel') => {
+        let max = 0;
+        for (let i = 0; i < 12; i++) {
+          await page.waitForTimeout(120);
+          max = Math.max(max, await page.evaluate((fn) => window.__game.audio[fn](), fn));
+        }
+        return max;
+      };
+      check(`${label} 음악: 시작 화면에 "음악 켬" 버튼`, (await page.textContent('#opt-music')).includes('켬'));
+      await page.click('#btn-start');
+      const race = await level();
+      check(`${label} 음악: 주행 중에 음악이 흐른다`, race > 0.01, `크기 ${race.toFixed(3)}`);
+      await page.click('#btn-pause');
+      await page.click('#btn-pause-garage');
+      const calm = await level();
+      check(`${label} 음악: 시작 화면으로 돌아와도 잔잔하게 이어진다`, calm > 0.005, `크기 ${calm.toFixed(3)}`);
+      await page.click('#opt-music');
+      await page.waitForTimeout(700);
+      const off = await level();
+      check(`${label} 음악: 버튼으로 끄면 멎고 설정이 남는다`, off < 0.001 && (await page.evaluate(() => localStorage.getItem('faultline.music'))) === 'off' && (await page.textContent('#opt-music')).includes('끔'), `크기 ${off.toFixed(4)}`);
+      await page.click('#btn-start');
+      const sfx = await level('level');
+      check(`${label} 음악: 음악을 꺼도 효과음은 난다`, sfx > 0.01 && (await level()) < 0.001, `효과음 ${sfx.toFixed(3)}`);
+      await context.close();
+    }
+  },
+
   async soundAndGauges() {
     for (const [label, opt, tag] of [['PC', PC, 'pc'], ['폰', PHONE, 'phone']]) {
       const { context, page } = await open(`${label} 소리`, opt, '?bot');
@@ -818,7 +849,7 @@ const scenarios = {
       if (h !== 348) await page.tap('#car-next'); // 세 번 넘기면 네 번째 차
       await frames(page, 2);
       const bad = await page.evaluate(() => {
-        const ids = ['.garage-title h1', '#start-status', '#course-open', '#opt-rivals', '#opt-tour', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
+        const ids = ['.garage-title h1', '#start-status', '#course-open', '#opt-rivals', '#opt-tour', '#opt-music', '#car-prev', '#car-next', '.garage-panel', '.garage-help'];
         const r = ids.map((q) => [q, document.querySelector(q).getBoundingClientRect()]);
         const out = r.filter(([, a]) => a.left < 0 || a.top < 0 || a.right > innerWidth || a.bottom > innerHeight).map(([q]) => `${q} 화면 밖`);
         for (let i = 0; i < r.length; i++) for (let k = i + 1; k < r.length; k++) {

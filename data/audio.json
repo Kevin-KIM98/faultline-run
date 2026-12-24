@@ -13,5 +13,33 @@
   "shots": {
     "shift": 0.16, "boost": 0.5, "nearMiss": 0.42, "smash": 0.7, "hit": 0.75, "explosion": 0.85,
     "debris": 0.6, "warn": 0.3, "takeoff": 0.4, "land": 0.65, "crumble": 0.5, "finish": 0.4, "fail": 0.6, "click": 0.22
+  },
+  "music": {
+    "_comment": "배경 음악 (src/musicScore.js, src/music.js). 코드로 합성한 임시 곡. root = 으뜸음(MIDI 번호), scale = 음계, prog = 마디마다의 화음(음계의 몇 번째 음에서 쌓는가), arp = 분산화음 모양, form = 네 마디 묶음의 차례(A 기본, B 가락 추가, C 북을 쉬는 대목). volume = 전체 크기, scenes = 장면별 크기와 밝기(Hz).",
+    "volume": 0.4,
+    "lookaheadSec": 0.4,
+    "form": ["A", "A", "B", "B", "A", "B", "C", "B"],
+    "mix": { "kick": 0.9, "snare": 0.5, "hat": 0.16, "bass": 0.42, "arp": 0.17, "pad": 0.1, "lead": 0.2, "delay": 0.28 },
+    "scenes": {
+      "calm": { "gain": 0.75, "hz": 2200 },
+      "race": { "gain": 1, "hz": 16000 },
+      "fail": { "gain": 0.6, "hz": 900 },
+      "slowmo": { "hz": 700 }
+    },
+    "default": "city",
+    "songs": {
+      "city": { "bpm": 132, "root": 45, "scale": "minor", "prog": [0, 5, 2, 6], "arp": "up", "seed": 11 },
+      "mountain": { "bpm": 138, "root": 38, "scale": "minor", "prog": [0, 6, 5, 6], "arp": "skip", "seed": 23 },
+      "neon": { "bpm": 124, "root": 42, "scale": "minor", "prog": [0, 2, 6, 5], "arp": "updown", "seed": 37 },
+      "canyon": { "bpm": 128, "root": 40, "scale": "dorian", "prog": [0, 3, 0, 6], "arp": "up", "seed": 41 },
+      "snow": { "bpm": 130, "root": 47, "scale": "minor", "prog": [0, 5, 6, 4], "arp": "updown", "seed": 53 },
+      "cherry": { "bpm": 126, "root": 48, "scale": "major", "prog": [0, 4, 5, 3], "arp": "up", "seed": 67 },
+      "jungle": { "bpm": 136, "root": 43, "scale": "minor", "prog": [0, 6, 5, 4], "arp": "skip", "seed": 71 },
+      "glacier": { "bpm": 122, "root": 39, "scale": "minor", "prog": [0, 5, 3, 6], "arp": "updown", "seed": 83 },
+      "autumn": { "bpm": 128, "root": 45, "scale": "dorian", "prog": [0, 2, 3, 6], "arp": "skip", "seed": 97 },
+      "moon": { "bpm": 120, "root": 49, "scale": "minor", "prog": [0, 5, 2, 6], "arp": "updown", "seed": 101 },
+      "planet": { "bpm": 134, "root": 41, "scale": "phrygian", "prog": [0, 1, 0, 6], "arp": "up", "seed": 113 },
+      "storm": { "bpm": 140, "root": 45, "scale": "minor", "prog": [0, 3, 5, 4], "arp": "skip", "seed": 127 }
+    }
   }
 }

@@ -35,6 +35,7 @@ const STORE_KEY = 'faultline.quality';
 const BEST_KEY = 'faultline.best'; // 코스 1. 다른 코스는 뒤에 .코스id 를 붙인다
 const COURSE_KEY = 'faultline.course';
 const SOUND_KEY = 'faultline.sound';
+const MUSIC_KEY = 'faultline.music'; // 'off'면 배경 음악 없이
 const CAR_KEY = 'faultline.car';
 const RIVALS_KEY = 'faultline.rivals'; // 'off' 또는 단계(easy·normal·hard)
 const TOUR_KEY = 'faultline.tour'; // 'off'면 연속 주행 없이
@@ -176,7 +177,7 @@ async function boot() {
   const director = createDirector(vfxCfg.cine, course.jump, courseCfg.jump.gravityMs2);
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
   const engine = createEngine(car, audioCfg.engine);
-  const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off' });
+  const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off', course: courseEntry.id, music: (params.get('music') || store.get(MUSIC_KEY)) !== 'off' });
   const rivalView = createRivalView({ scene, rivals, carCfgs, cfg: rivalsCfg });
   const placeEl = document.getElementById('place');
   let shownPlace = 0;
@@ -400,6 +401,7 @@ async function boot() {
     show();
   };
   option('opt-tour', TOUR_KEY, () => tourOn, (v) => (tourOn = v));
+  option('opt-music', MUSIC_KEY, () => audio.musicOn, (v) => audio.setMusic(v));
   $('btn-garage').addEventListener('click', openGarage);
   $('btn-pause-garage').addEventListener('click', openGarage);
   function continueRun() {
@@ -785,7 +787,10 @@ async function boot() {
     autoStart = true;
     startBtn.click();
   }
-  setTimeout(() => audio.prepare(), 300);
+  setTimeout(() => {
+    audio.prepare();
+    if (audio.hosted) audio.start(); // 코스를 바꿔 다시 열린 화면: 시작 화면에서도 음악이 바로 이어진다
+  }, 300);
 
   // 점검·캡처용 (게임 진행에는 쓰지 않는다)
   window.__game = {

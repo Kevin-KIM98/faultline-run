@@ -1,6 +1,7 @@
 // 소리: 엔진·바람·빗길·붕괴는 계속 흐르고, 충돌·폭발 같은 소리는 일이 생길 때 한 번 난다.
 // 브라우저는 사용자가 누른 뒤에만 소리를 허락하므로 시작 버튼에서 켠다.
 import { makeSounds, makeImpulse } from './synth.js';
+import { createMusic } from './music.js';
 
 const RATE = 32000;
 
@@ -14,7 +15,8 @@ function findHost() {
   }
 }
 
-export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
+// course: 코스 id (곡을 고른다), music: 배경 음악을 켤지
+export function createAudio({ cfg, game, engine, tunnelStart, muted = false, course = '', music = true }) {
   const car = game.car;
   let ctx = null;
   let nodes = null;
@@ -22,6 +24,8 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
   let mute = muted;
   let failed = false;
   let sounds = null; // 만들어 둔 파형
+  let musicOn = music;
+  let band = null; // 배경 음악
   const host = findHost();
   if (host) addEventListener('pagehide', () => host.release()); // 이 화면이 닫히면 틀에 꽂아 둔 소리를 뺀다
 
@@ -52,6 +56,8 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
       host.release(); // 앞 코스의 소리가 남아 있으면 끊는다
       host.nodes.push(out, limiter);
     }
+    band = createMusic({ ctx, cfg: cfg.music, song: cfg.music.songs[course] || cfg.music.songs[cfg.music.default], dest: limiter });
+    band.setOn(musicOn);
     const meter = ctx.createAnalyser(); // 점검용 음량계
     out.connect(meter);
     const bus = ctx.createBiquadFilter(); // 슬로모션 때 먹먹해지는 문
@@ -146,6 +152,24 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
   return {
     get running() {
       return !!ctx && ctx.state === 'running';
+    },
+    // 바깥 틀이 소리 장치를 이미 켜 두었다 (누르지 않아도 바로 시작할 수 있다)
+    get hosted() {
+      return !!(host && host.ctx);
+    },
+    get musicOn() {
+      return musicOn;
+    },
+    setMusic(on) {
+      musicOn = on;
+      if (band) band.setOn(on);
+    },
+    // 점검용: 음악만의 크기
+    musicLevel() {
+      if (!band) return 0;
+      const d = new Float32Array(band.meter.fftSize);
+      band.meter.getFloatTimeDomainData(d);
+      return Math.sqrt(d.reduce((a, v) => a + v * v, 0) / d.length);
     },
     get muted() {
       return mute;
@@ -251,6 +275,8 @@ export function createAudio({ cfg, game, engine, tunnelStart, muted = false }) {
       const inside = clamp((car.distance - tunnelStart + 10) / 40);
       smooth(nodes.send.gain, cfg.tunnel.city + (cfg.tunnel.reverb - cfg.tunnel.city) * inside, 0.15);
       smooth(nodes.bus.frequency, slow ? cfg.slowmo.lowpassHz : 18000, slow ? 0.04 : 0.1);
+      // 배경 음악: 주행은 전체 연주, 시작·결과 화면은 잔잔하게, 실패하면 화음만
+      band.update(game.phase === 'running' ? 'race' : game.phase === 'failed' ? 'fail' : 'calm', slow);
     },
   };
 }
