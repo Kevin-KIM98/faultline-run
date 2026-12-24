@@ -5,6 +5,7 @@ import { createCarModel } from './carModel.js';
 import { buildCarConfig, carStats } from './cars.js';
 import { buildCourseConfig, buildCourseVfx } from './courses.js';
 import { setupCoursePicker } from './coursePicker.js';
+import { createBoostFx } from './boostFx.js';
 import { createWeather } from './weather.js';
 import { createWorld } from './world.js';
 import { createRoad } from './road.js';
@@ -134,6 +135,7 @@ async function boot() {
     if (model) model.root.visible = false;
     if (!models.has(i)) {
       models.set(i, createCarModel(carCfgs[i]));
+      Object.assign(models.get(i).flameSize, vfxCfg.boost.flame);
       scene.add(models.get(i).root);
     }
     model = models.get(i);
@@ -145,11 +147,13 @@ async function boot() {
   const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
   const weather = createWeather({ scene, cfg: look.weather, capacity: Math.max(...Object.values(quality.levels).map((l) => l.weatherMax)), tunnelStart: ranges.tunnelStart });
   const chase = createChaseCamera(camera);
+  Object.assign(chase.settings, { fovBoost: vfxCfg.boost.fov, boostPullBack: vfxCfg.boost.pullBackM, boostShake: vfxCfg.boost.shake, kickFov: vfxCfg.boost.kickFov });
   const cine = createCineCamera(camera, vfxCfg.cine);
   const director = createDirector(vfxCfg.cine, course.jump, courseCfg.jump.gravityMs2);
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
   const engine = createEngine(car, audioCfg.engine);
   const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off' });
+  const boostFx = createBoostFx({ scene, cfg: vfxCfg.boost, vfx, widthM: baseCar.size.widthM });
   const fx = createEffects({
     cfg: vfxCfg,
     vfx,
@@ -289,6 +293,7 @@ async function boot() {
   function restart() {
     if (!started || contextLost) return;
     setPaused(false);
+    boostFx.reset();
     game.start();
     topKmh = 0;
     perfTime = perfFrames = 0;
@@ -473,9 +478,10 @@ async function boot() {
       else if (e.type === 'finish' || e.type === 'fail') endTimer = e.type === 'finish' ? vfxCfg.cine.finish.resultDelaySec : 1.1;
     }
   }
+  let forcedInput = null; // 점검용: 정해 준 입력으로 달린다
   function stepGame(dt) {
     vfx.advance(dt);
-    const cmd = botOn ? bot() : input.read();
+    const cmd = forcedInput || (botOn ? bot() : input.read());
     const before = car.distance;
     const wasBoosting = car.boosting;
     game.update(dt, cmd);
@@ -559,7 +565,9 @@ async function boot() {
     model.update(dt, car, time);
     const onRoad = course.groundAt(d) !== null;
     if (!onRoad) model.shadow.visible = false;
-    chase.update(dt, car, carZ, time, danger);
+    boostFx.update(simDt, car, carZ, time);
+    document.body.classList.toggle('boosting', car.boosting && started);
+    chase.update(dt, car, carZ, time, danger, boostFx.kick);
     const shot = director.shot;
     if (shot) cine.apply(shot, car, carZ);
     else if (!started) cine.garage(0.62 + Math.sin(time * 0.22) * 0.95, car, carZ, (garagePanel.offsetWidth + 18) / innerWidth);
@@ -584,12 +592,12 @@ async function boot() {
     spray.update(dt, wheels, car.speed, car.lateralVel);
     weather.update(started ? vfx.clock : time, car.speed, d);
 
-    road.renderReflection(renderer, scene, camera, [spray.points, weather.object, model.shadow, world.followers]);
+    road.renderReflection(renderer, scene, camera, [spray.points, weather.object, model.shadow, world.followers, boostFx.group]);
     carPos.set(car.x, 0.6 + Math.max(car.y, -6), carZ);
     // 화면이 빨려 들어가는 점: 평소엔 길 앞, 연출 카메라일 때는 차
     if (shot || !started) aheadPos.copy(carPos);
     else aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
-    renderScene = () => post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, danger, flash: fx.flash, time, carPos, aheadPos });
+    renderScene = () => post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, kick: boostFx.kick, boostLook: vfxCfg.boost.screen, danger, flash: fx.flash, time, carPos, aheadPos });
     renderScene();
 
     audio.update(director.timeScale);
@@ -634,6 +642,9 @@ async function boot() {
     },
     setBot(on) {
       botOn = on;
+    },
+    setInput(cmd) {
+      forcedInput = cmd;
     },
     courseId: courseEntry.id,
     pickCar,

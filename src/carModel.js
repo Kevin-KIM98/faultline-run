@@ -338,10 +338,12 @@ export function createCarModel(cfg) {
   let roll = 0;
   let pitch = 0;
   let flameLevel = 0;
+  const flameSize = { length: 1.2, width: 0.4 }; // main.js가 vfx.json의 값으로 바꾼다
 
   return {
     root,
     shadow,
+    flameSize,
     rearWheelOffsets: [
       [-(bodyW / 2 - 0.17), 1.6],
       [bodyW / 2 - 0.17, 1.6],
@@ -376,10 +378,10 @@ export function createCarModel(cfg) {
       tailMat.color.setRGB(2.2, 0.12, 0.08).multiplyScalar(car.braking ? 2.6 : 1.0);
       flameLevel += ((car.boosting ? 1 : 0) - flameLevel) * Math.min(1, dt * 10);
       flameMat.opacity = flameLevel;
-      const len = flameLevel * (1.2 + Math.sin(time * 70) * 0.25 + Math.sin(time * 113) * 0.15);
+      const len = flameLevel * flameSize.length * (1 + Math.sin(time * 70) * 0.2 + Math.sin(time * 113) * 0.12);
       for (const f of flames) {
         f.visible = flameLevel > 0.02;
-        f.scale.set(1 + flameLevel * 0.4, 1 + flameLevel * 0.4, Math.max(0.01, len));
+        f.scale.set(1 + flameLevel * flameSize.width, 1 + flameLevel * flameSize.width, Math.max(0.01, len));
       }
     },
   };

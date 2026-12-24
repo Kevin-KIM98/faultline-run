@@ -1092,3 +1092,12 @@ body[data-cine='finish'] #touch {
     aspect-ratio: auto;
   }
 }
+
+/* ── 부스터가 켜진 동안: 속도 숫자가 푸르게 빛난다 ───────────────── */
+body.boosting .hud-speed .speed {
+  color: #c9f2ff;
+  text-shadow: 0 0 14px rgba(70, 190, 255, 0.95), 0 0 34px rgba(40, 140, 255, 0.7);
+}
+body.boosting .boost {
+  box-shadow: 0 0 14px rgba(70, 190, 255, 0.85);
+}

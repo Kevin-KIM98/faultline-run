@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: M1~M5와 코스 2는 승인·배포됨. **코스 3~12도 배포했고 사용자 승인을 기다린다.** 실제 기기의 fps 수치는 아직 받지 못했다.
+- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. **부스터 연출·경쟁 차량·순위·연속 주행을 만드는 중.** 실제 기기의 fps 수치는 아직 받지 못했다.
 
 ## 실행·확인
 
@@ -41,7 +41,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/vfx.js`, `src/effects.js` | 불꽃·연기·먼지 입자와, 언제 무엇을 내보낼지. 게임 규칙은 읽기만 한다 |
 | `src/ruins.js` | 길가 건물이 언제 얼마나 기울어지는지. three.js 없음 |
 | `src/director.js`, `src/cineCamera.js` | 점프 슬로모션·앞모습 카메라, 도착 카메라. director는 three.js 없음 |
-| `src/shards.js` | 부스터로 부술 때 튀는 조각·불꽃 |
+| `src/shards.js`, `src/boostFx.js` | 부스터로 부술 때 튀는 조각·불꽃 / 부스터 연출(보호막·충격파·빛줄기, 수치는 `vfx.json`의 `boost`) |
 | `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라, 후처리, 추격 카메라 |
 | `src/dragSteer.js` | 화면을 누른 채 좌우로 끄는 조향 계산 (감도는 `data/controls.json`). three.js 없음 |
 | `src/input.js`, `src/hud.js`, `src/shared.js` | 입력, 화면 표시, 공용 셰이더·텍스처 |

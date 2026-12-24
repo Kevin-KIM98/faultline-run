@@ -20,6 +20,16 @@
       { "fromM": 1900, "toM": 2620, "chance": 0.4 }
     ]
   },
+  "boost": {
+    "_comment": "부스터 연출. fov = 넓어지는 시야(도), kick = 발동 순간의 반짝임이 가라앉는 빠르기(1/초)",
+    "fov": 15, "pullBackM": 2.0, "shake": 0.05, "kickFov": 7, "kickDecay": 3.2,
+    "flame": { "length": 2.6, "width": 1.9 },
+    "shield": { "color": [0.22, 0.95, 2.6], "strength": 1.15 },
+    "trail": { "lengthM": 11, "widthM": 0.34, "color": [3.2, 0.5, 0.35] },
+    "ring": { "sec": 0.5, "radiusM": 11, "color": [0.5, 1.6, 3.6] },
+    "embers": { "perSec": 70, "color": [0.45, 1.5, 3.4] },
+    "screen": { "glow": 1.0, "lines": 1.1, "blur": 0.9, "aberration": 0.007, "flash": 0.35 }
+  },
   "cine": {
     "jump": { "delaySec": 0.08, "durationSec": 0.8, "timeScale": 0.35, "spareM": 1, "distanceM": 6.6, "heightM": 0.75, "sideFromM": 3.4, "sideToM": 1.6, "fov": 52 },
     "finish": { "turnSec": 1.7, "turnDeg": 150, "distanceM": 6.8, "heightM": 1.5, "fov": 48, "resultDelaySec": 2.4 }
