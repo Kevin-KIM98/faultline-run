@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { createGame, createBot } from '../src/game.js';
 import { buildCarConfig } from '../src/cars.js';
 import { buildCourseConfig } from '../src/courses.js';
-import { createRivals } from '../src/rivals.js';
+import { createRivals, cleanRunSec } from '../src/rivals.js';
+import { createHumanDriver, DRIVERS } from './humanDriver.mjs';
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
 const [baseCar, carList, track, baseCourse, list, cfg] = ['car', 'cars', 'track', 'course', 'courses', 'rivals'].map(load);
@@ -14,7 +15,7 @@ const half = (track.lanes * track.laneWidthM) / 2;
 const setup = (entry = list.courses[0]) => {
   const courseCfg = buildCourseConfig(baseCourse, entry);
   const game = createGame({ carCfg: buildCarConfig(baseCar, carList.cars[0]), track, courseCfg });
-  return { game, courseCfg, rivals: createRivals({ game, track, cfg, stars: courseCfg.stars }) };
+  return { game, courseCfg, rivals: createRivals({ game, track, cfg }) };
 };
 // 자동 운전으로 끝까지. each(): 걸음마다 부른다
 function run({ game, rivals }, order, { withRivals = true, each } = {}) {
@@ -65,7 +66,8 @@ for (const entry of [list.courses[0], list.courses[1], list.courses[7]]) {
       assert.ok(r.finished, `${r.name} 미도착`);
       const want = r.T - r.d0 / r.cruise; // 뒤에서 출발한 만큼 늦는다
       assert.ok(Math.abs(r.time - want) < 0.25, `${r.name} ${r.time.toFixed(2)}초, 목표 ${want.toFixed(2)}초`);
-      assert.ok(Math.abs(r.T - (s.courseCfg.stars[r.base] + r.addSec)) <= cfg.formSec + 1e-9);
+      const clean = cleanRunSec(s.game.car.cfg, track, s.courseCfg.lengthM);
+      assert.ok(Math.abs(r.T - (clean + s.rivals.level.addSec[r.id])) <= cfg.formSec + 1e-9);
     }
   });
 
@@ -139,4 +141,61 @@ test('부스터로 들이받으면 0.6초 뒤처지고, 그냥 부딪히면 비�
   assert.ok(plain.moved > 0.5);
   const hit = lost(true);
   assert.ok(hit.stun >= 1 && hit.stun <= 3, `받힌 횟수 ${hit.stun}`);
+});
+
+test('실수 없는 주행 시간: 계산값이 자동 운전의 실제 기록과 같다 (차 네 대)', () => {
+  const courseCfg = buildCourseConfig(baseCourse, list.courses[0]);
+  for (const entry of carList.cars) {
+    const carCfg = buildCarConfig(baseCar, entry);
+    const game = createGame({ carCfg, track, courseCfg });
+    game.start();
+    const bot = createBot(game, track, { useBoost: false });
+    for (let k = 0; k < 200 / DT && game.phase === 'running'; k++) game.update(DT, bot());
+    assert.equal(game.phase, 'finished');
+    assert.ok(Math.abs(game.time - cleanRunSec(carCfg, track, courseCfg.lengthM)) < 0.1, `${entry.name}: ${game.time.toFixed(2)}초`);
+  }
+});
+
+test('단계: 쉬움 < 보통 < 어려움 순으로 빨라지고, 어느 차를 골라도 차이가 같다', () => {
+  const [easy, normal, hard] = ['easy', 'normal', 'hard'].map((id) => cfg.levels.find((l) => l.id === id));
+  for (const c of cfg.cars) assert.ok(easy.addSec[c.id] > normal.addSec[c.id] && normal.addSec[c.id] > hard.addSec[c.id], c.name);
+  const courseCfg = buildCourseConfig(baseCourse, list.courses[0]);
+  const gaps = carList.cars.map((entry) => {
+    const carCfg = buildCarConfig(baseCar, entry);
+    const game = createGame({ carCfg, track, courseCfg });
+    const rivals = createRivals({ game, track, cfg });
+    game.start();
+    rivals.start(null, 4, 'hard');
+    return rivals.list[0].T - cleanRunSec(carCfg, track, courseCfg.lengthM);
+  });
+  for (const g of gaps) assert.ok(Math.abs(g - gaps[0]) < 1e-6, gaps.map((v) => v.toFixed(2)).join(' '));
+});
+
+// 사람을 흉내 낸 운전자(부스터 없음)가 맨 뒤에서 출발해 몇 위로 들어오는가
+test('단계별 순위: 쉬움은 실수 없으면 늘 1위, 보통은 1~2위, 어려움은 대개 2위 아래', () => {
+  const mean = {};
+  for (const levelId of ['easy', 'normal', 'hard']) {
+    const places = [];
+    for (const entry of [list.courses[0], list.courses[5]]) {
+      const s = setup(entry);
+      for (let seed = 1; seed <= 5; seed++) {
+        const drive = createHumanDriver(s.game, track, seed, DRIVERS.능숙);
+        s.game.start();
+        s.rivals.start(null, seed * 13, levelId);
+        for (let k = 0; k < 200 / DT && s.game.phase === 'running'; k++) {
+          s.game.update(DT, drive());
+          s.rivals.update(DT);
+        }
+        s.rivals.update(DT);
+        assert.equal(s.game.phase, 'finished');
+        places.push(s.rivals.place);
+      }
+    }
+    mean[levelId] = places.reduce((a, b) => a + b, 0) / places.length;
+    console.log(`    ${levelId}: 능숙한 운전자의 순위 ${places.join(' ')}`);
+    if (levelId === 'easy') assert.ok(places.every((p) => p === 1));
+    if (levelId === 'normal') assert.ok(places.every((p) => p <= 2));
+    if (levelId === 'hard') assert.ok(places.every((p) => p <= 4) && mean.hard >= 2);
+  }
+  assert.ok(mean.easy <= mean.normal && mean.normal < mean.hard);
 });

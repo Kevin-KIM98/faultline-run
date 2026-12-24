@@ -36,7 +36,7 @@ const BEST_KEY = 'faultline.best'; // 코스 1. 다른 코스는 뒤에 .코스i
 const COURSE_KEY = 'faultline.course';
 const SOUND_KEY = 'faultline.sound';
 const CAR_KEY = 'faultline.car';
-const RIVALS_KEY = 'faultline.rivals'; // 'off'면 경쟁 차량 없이
+const RIVALS_KEY = 'faultline.rivals'; // 'off' 또는 단계(easy·normal·hard)
 const TOUR_KEY = 'faultline.tour'; // 'off'면 연속 주행 없이
 const TOUR_RUN = 'faultline.tourRun'; // 연속 주행 중 다음 코스로 넘기는 값 (창을 닫으면 사라진다)
 const statusEl = document.getElementById('start-status');
@@ -105,8 +105,11 @@ async function boot() {
   const game = createGame({ carCfg: carCfgs[carIndex], track, courseCfg });
   const car = game.car;
   const course = game.course;
-  const rivals = createRivals({ game, track, cfg: rivalsCfg, stars: courseCfg.stars });
-  let rivalsOn = (params.get('rivals') || store.get(RIVALS_KEY)) !== 'off';
+  const rivals = createRivals({ game, track, cfg: rivalsCfg });
+  // 경쟁 차량: 'off' 또는 단계 이름. 예전에 저장된 'on'은 기본 단계로 본다
+  const rivalChoices = ['off', ...rivalsCfg.levels.map((l) => l.id)];
+  let rivalLevel = params.get('rivals') || store.get(RIVALS_KEY);
+  if (!rivalChoices.includes(rivalLevel)) rivalLevel = rivalsCfg.defaultLevel;
   let tourOn = (params.get('tour') || store.get(TOUR_KEY)) !== 'off';
   let lastOrder = null; // 방금 판의 통과 순위
   let gridOrder = tourRun ? tourRun.order : null; // 출발 순번 (연속 주행에서는 앞 코스의 통과 순위)
@@ -320,7 +323,7 @@ async function boot() {
     stopTour();
     boostFx.reset();
     game.start();
-    if (rivalsOn) rivals.start(gridOrder, courseCfg.seed + ++raceCount * 101);
+    if (rivalLevel !== 'off') rivals.start(gridOrder, courseCfg.seed + ++raceCount * 101, rivalLevel);
     else rivals.stop();
     topKmh = 0;
     perfTime = perfFrames = 0;
@@ -364,7 +367,23 @@ async function boot() {
     hud.setCine('');
     $('start').hidden = false;
   }
-  // 옵션: 경쟁 차량, 연속 주행 (기기에 저장)
+  // 옵션: 경쟁 차량 (끔 → 쉬움 → 보통 → 어려움, 기기에 저장)
+  {
+    const btn = $('opt-rivals');
+    const show = () => {
+      const lv = rivalsCfg.levels.find((l) => l.id === rivalLevel);
+      btn.querySelector('b').textContent = lv ? lv.name : '끔';
+      btn.classList.toggle('on', !!lv);
+    };
+    btn.addEventListener('click', () => {
+      rivalLevel = rivalChoices[(rivalChoices.indexOf(rivalLevel) + 1) % rivalChoices.length];
+      store.set(RIVALS_KEY, rivalLevel);
+      audio.click();
+      show();
+    });
+    show();
+  }
+  // 옵션: 연속 주행 (기기에 저장)
   const option = (id, key, get, set) => {
     const btn = $(id);
     const show = () => {
@@ -380,7 +399,6 @@ async function boot() {
     });
     show();
   };
-  option('opt-rivals', RIVALS_KEY, () => rivalsOn, (v) => (rivalsOn = v));
   option('opt-tour', TOUR_KEY, () => tourOn, (v) => (tourOn = v));
   $('btn-garage').addEventListener('click', openGarage);
   $('btn-pause-garage').addEventListener('click', openGarage);
@@ -495,7 +513,7 @@ async function boot() {
         success: true,
         kicker: `터널 진입 · ${carList.cars[carIndex].name}${run}`,
         title: '탈출 성공',
-        lead: rank ? `${rivals.total}대 중 ${rivals.place}위 · ${record}` : record,
+        lead: rank ? `${rivals.total}대 중 ${rivals.place}위(${rivals.level.name}) · ${record}` : record,
         stars: game.stars,
         stats,
         hint: chain ? `다음 코스 「${nextCourse.name}」${rank ? ` · ${rivals.place}번 자리에서 출발` : ''}` : nextStar(st),

@@ -599,7 +599,7 @@ const scenarios = {
     const rankRows = (page) => page.evaluate(() => [...document.querySelectorAll('#result-rank li')].map((li) => ({ me: li.classList.contains('me'), text: li.textContent })));
     {
       const { context, page } = await open('PC 경쟁', PC, '?bot&tour=on');
-      check('경쟁: 시작 화면에 옵션 두 개가 켜져 있다', (await page.textContent('#opt-rivals')).includes('켬') && (await page.textContent('#opt-tour')).includes('켬'));
+      check('경쟁: 시작 화면에 옵션 두 개가 켜져 있다 (경쟁 차량은 보통)', (await page.textContent('#opt-rivals')).includes('보통') && (await page.textContent('#opt-tour')).includes('켬'));
       await page.click('#btn-start');
       await page.evaluate(() => window.__game.setTimeScale(0));
       await frames(page, 2);
@@ -614,7 +614,7 @@ const scenarios = {
       await waitResult(page);
       const rows = await rankRows(page);
       const mine = rows.findIndex((r) => r.me) + 1;
-      check('경쟁: 결과에 5대 순위표와 내 순위', rows.length === 5 && mine > 0 && (await page.textContent('#result-lead')).startsWith(`5대 중 ${mine}위`), await page.textContent('#result-lead'));
+      check('경쟁: 결과에 5대 순위표와 내 순위', rows.length === 5 && mine > 0 && (await page.textContent('#result-lead')).startsWith(`5대 중 ${mine}위(보통)`), await page.textContent('#result-lead'));
       t = await page.evaluate(() => (window.__game.holdTour(true), window.__game.tour));
       check('연속 주행: 도착하면 다음 코스를 센다', t.counting && t.next === 'mountain' && (await page.isVisible('#btn-next')) && !(await page.isVisible('#btn-retry')), await page.textContent('#btn-next'));
       await shot(page, 'pc-19-rank');
@@ -625,6 +625,14 @@ const scenarios = {
       check('연속 주행: "여기서 멈추기"를 누르면 넘어가지 않는다', !t.counting && t.course === 'city' && (await page.isVisible('#btn-retry')) && !(await page.isVisible('#btn-next')));
       // 옵션을 끄면 경쟁 차도, 자동 넘김도 없다
       await page.click('#btn-garage');
+      // 보통 → 어려움 → 끔 → 쉬움 → 보통 순서로 돈다
+      const seen = [];
+      for (let i = 0; i < 4; i++) {
+        await page.click('#opt-rivals');
+        seen.push((await page.textContent('#opt-rivals')).replace('경쟁 차량', '').trim());
+      }
+      check('옵션: 경쟁 차량 단계가 차례로 바뀐다', seen.join() === '어려움,끔,쉬움,보통', seen.join(' → '));
+      await page.click('#opt-rivals');
       await page.click('#opt-rivals');
       await page.click('#opt-tour');
       await page.click('#btn-start');

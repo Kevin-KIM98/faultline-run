@@ -1,13 +1,25 @@
 // 경쟁 차량: 정해진 빠르기로 코스를 달리는 상대들과 순위. 내 차의 규칙은 읽기만 하고 바꾸지 않는다. three.js 없음 → node 테스트.
 // 수치는 data/rivals.json.
 import { laneX } from './course.js';
+import { createCar } from './carPhysics.js';
 import { mulberry32 } from './rng.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// stars: 코스의 별 기준 (twoStarSec, threeStarSec)
-export function createRivals({ game, track, cfg, stars }) {
+// 이 차로 부딪히지 않고 부스터 없이 달리면 걸리는 시간. 경쟁 차의 빠르기는 여기에 단계별 초를 더해 정한다
+export function cleanRunSec(carCfg, track, lengthM) {
+  const car = createCar(carCfg, track);
+  const dt = 1 / 120;
+  let t = 0;
+  while (car.distance < lengthM && t < 600) {
+    car.update(dt, { steer: 0, brake: false, boost: false });
+    t += dt;
+  }
+  return t - (car.distance - lengthM) / Math.max(car.speed, 1);
+}
+
+export function createRivals({ game, track, cfg }) {
   const course = game.course;
   const car = game.car;
   const L = course.length;
@@ -23,6 +35,8 @@ export function createRivals({ game, track, cfg, stars }) {
   let grid = cfg.defaultGrid;
   let elapsed = 0;
   let myPlace = 0; // 내가 도착한 순간의 순위
+  let level = cfg.levels.find((l) => l.id === cfg.defaultLevel);
+  const cleanOf = new Map(); // 차마다 한 번만 계산
 
   const distanceAt = (r, t) => r.d0 + r.cruise * base(t) + (t < r.T ? r.wob * L * Math.sin((TAU * r.k * t) / r.T) * Math.min(1, t / 6) : 0);
   const api = {
@@ -37,6 +51,10 @@ export function createRivals({ game, track, cfg, stars }) {
     get grid() {
       return grid;
     },
+    // 단계 (쉬움·보통·어려움)
+    get level() {
+      return level;
+    },
     get total() {
       return cfg.cars.length + 1;
     },
@@ -45,15 +63,18 @@ export function createRivals({ game, track, cfg, stars }) {
       if (myPlace) return myPlace;
       return 1 + list.filter((r) => r.finished || r.d > car.distance).length;
     },
-    // order: 출발 순번, seed: 판마다 다른 컨디션
-    start(order, seed = 1) {
+    // order: 출발 순번, seed: 판마다 다른 컨디션, levelId: 단계
+    start(order, seed = 1, levelId = cfg.defaultLevel) {
+      level = cfg.levels.find((l) => l.id === levelId) || cfg.levels.find((l) => l.id === cfg.defaultLevel);
+      if (!cleanOf.has(car.cfg)) cleanOf.set(car.cfg, cleanRunSec(car.cfg, track, L));
+      const clean = cleanOf.get(car.cfg);
       grid = valid(order) ? order.slice() : cfg.defaultGrid.slice();
       const rnd = mulberry32(seed);
       const mySlot = grid.indexOf('me');
       const mid = (lanes - 1) / 2;
       list = cfg.cars.map((c, i) => {
         const slot = grid.indexOf(c.id);
-        const T = stars[c.base] + c.addSec + (rnd() * 2 - 1) * cfg.formSec;
+        const T = clean + level.addSec[c.id] + (rnd() * 2 - 1) * cfg.formSec;
         const lane = slot % 2 ? Math.ceil(mid) : Math.floor(mid);
         const d0 = (mySlot - slot) * cfg.gridSpacingM;
         return { ...c, index: i, slot, T, cruise: L / base(T), d0, k: 2 + (i % 3), wob: cfg.wobble * (i % 2 ? -1 : 1), clock: 0, stun: 0, again: 0, hold: 0, lane, x: laneX(track, lane), d: d0, y: 0, speed: 0, lean: 0, finished: false, time: null };

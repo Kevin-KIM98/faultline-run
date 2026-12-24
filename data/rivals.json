@@ -1,8 +1,14 @@
 {
-  "_comment": "경쟁 차량 (src/rivals.js). base + addSec = 출발선에서 도착까지 걸리는 시간의 목표. formSec = 판마다 달라지는 폭. launchSec = 속도가 붙는 데 걸리는 시간. wobble = 달리는 동안 빨라졌다 느려지는 정도.",
+  "_comment": "경쟁 차량 (src/rivals.js). 도착까지 걸리는 시간의 목표 = 내 차로 실수 없이 달린 시간 + 단계(levels)의 addSec. formSec = 판마다 달라지는 폭. launchSec = 속도가 붙는 데 걸리는 시간. wobble = 달리는 동안 빨라졌다 느려지는 정도.",
   "gridSpacingM": 9,
   "launchSec": 5,
-  "formSec": 0.8,
+  "formSec": 0.5,
+  "defaultLevel": "normal",
+  "levels": [
+    { "id": "easy", "name": "쉬움", "addSec": { "red": 1.8, "blue": 3.8, "green": 6, "violet": 9 } },
+    { "id": "normal", "name": "보통", "addSec": { "red": 0.8, "blue": 1.8, "green": 3.2, "violet": 5.5 } },
+    { "id": "hard", "name": "어려움", "addSec": { "red": -0.1, "blue": 0.5, "green": 1.5, "violet": 3.0 } }
+  ],
   "wobble": 0.004,
   "jumpHeightM": 2.4,
   "showWithinM": 420,
@@ -10,9 +16,9 @@
   "bump": { "lengthM": 4.8, "widthM": 2.0, "pushMs": 6, "lostSec": 0.6, "againSec": 1.5 },
   "defaultGrid": ["red", "blue", "green", "violet", "me"],
   "cars": [
-    { "id": "red", "name": "레드", "shape": "aftershock", "paint": "#c4161c", "color": "#ff5a4f", "base": "threeStarSec", "addSec": -0.5 },
-    { "id": "blue", "name": "블루", "shape": "surge", "paint": "#1650c8", "color": "#5aa2ff", "base": "twoStarSec", "addSec": -0.5 },
-    { "id": "green", "name": "그린", "shape": "bedrock", "paint": "#1f8a3c", "color": "#5fd67c", "base": "twoStarSec", "addSec": 2 },
-    { "id": "violet", "name": "바이올렛", "shape": "fault", "paint": "#7a2fc0", "color": "#c08cff", "base": "twoStarSec", "addSec": 5 }
+    { "id": "red", "name": "레드", "shape": "aftershock", "paint": "#c4161c", "color": "#ff5a4f" },
+    { "id": "blue", "name": "블루", "shape": "surge", "paint": "#1650c8", "color": "#5aa2ff" },
+    { "id": "green", "name": "그린", "shape": "bedrock", "paint": "#1f8a3c", "color": "#5fd67c" },
+    { "id": "violet", "name": "바이올렛", "shape": "fault", "paint": "#7a2fc0", "color": "#c08cff" }
   ]
 }
