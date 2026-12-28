@@ -13,6 +13,7 @@ export function setLook(name) {
   if (!LOOKS[name]) throw new Error(`분위기 ${name} 없음`);
   const k = { ...DEFAULTS, ...LOOKS[name] };
   k.view = { ...DEFAULTS.view, ...k.view };
+  k.relief = { ...DEFAULTS.relief, ...k.relief };
   // 안개색 = 지평선 바로 위(높이 0.035)의 하늘색. 높이가 고정이라 미리 셈해 둔다
   const m = ss(0, 0.42, Math.sqrt(0.035));
   const fog = k.fog || k.horizon.map((h, i) => h + (k.mid[i] - h) * m);
@@ -28,6 +29,7 @@ const vec3 WALL_SHADE = ${v3(k.city.wallShade)};
 const float LIT_FROM = ${k.city.lit.toFixed(3)};
 const vec2 SIGN_LIGHT = vec2(${k.city.sign.map((x) => x.toFixed(3)).join(', ')});
 const float WET = ${k.wet.toFixed(3)};
+const vec4 RELIEF = vec4(${[k.relief.bump, k.relief.rim, k.relief.leaf, k.relief.contact].map((x) => x.toFixed(3)).join(', ')});
 const vec4 DRIFT = vec4(${[...(k.drift?.color || [0, 0, 0]), k.drift?.amount || 0].map((x) => x.toFixed(4)).join(', ')});
 const vec3 CLOUD_BACK = ${v3(k.cloud.back)};
 const vec3 CLOUD_SUN = ${v3(k.cloud.sun)};

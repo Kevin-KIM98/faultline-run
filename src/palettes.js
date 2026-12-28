@@ -17,6 +17,7 @@ export const DEFAULTS = {
   globe: [2.1, 1.85, 1.4], // 가로등 알
   lamps: [1.0, 0.86, 0.62], // 가로등이 노면에 주는 빛
   wet: 1, // 노면이 젖은 정도
+  relief: { bump: 0.7, rim: 0.3, leaf: 0.32, contact: 0.6 }, // 풍경 입체감: 바위 굴곡의 깊이, 테두리 빛, 잎을 비치는 빛, 밑동의 밝기(1 = 그늘 없음)
   drift: null, // 길 가장자리에 쌓인 것 { color, amount }
   splash: [0.95, 0.8, 0.66],
   smoke: [0.1, 0.085, 0.08],
@@ -156,6 +157,7 @@ export const LOOKS = {
   },
   // 설산: 흐린 흰빛
   snow: {
+    relief: { bump: 0.4 }, // 눈밭은 매끈하게
     wild: true,
     lamps: [0, 0, 0],
     sunDir: [-0.12, 0.13, -1.0],
@@ -264,6 +266,7 @@ export const LOOKS = {
   },
   // 빙하: 밤하늘의 오로라
   glacier: {
+    relief: { bump: 0.4 }, // 눈밭은 매끈하게
     wild: true,
     sky: ['STARS', 'AURORA'],
     fogScale: 0.8,

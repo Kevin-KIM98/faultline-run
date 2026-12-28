@@ -88,7 +88,7 @@ export function createStreet({ scene, track, shared, ranges, crackedM, globe: gl
     for (const s of [-1, 1]) if ((i * 7 + (s > 0 ? 3 : 0)) % 5 < 3) treeSpots.push([s * (roadHalf + 1.7), d, 0, (i + (s > 0 ? 40 : 0)) * 1.7, 0.85 + ((i * 37 + (s > 0 ? 20 : 0)) % 10) * 0.035]);
   }
   instanced(tree.trunk, propMaterial(shared, 0x3a2f24, 0, city), treeSpots);
-  instanced(tree.crown, propMaterial(shared, 0x5a6a30, 0.05, { ...city, grain: 3, grainAmount: 1 }), treeSpots);
+  instanced(tree.crown, propMaterial(shared, 0x5a6a30, 0.05, { ...city, grain: 3, grainAmount: 1, leaf: true, rim: true }), treeSpots);
 
   // ── 소화전·쓰레기통
   const hydrant = mergeGeometries([new THREE.CylinderGeometry(0.13, 0.16, 0.62, 10).translate(0, 0.47, 0), new THREE.SphereGeometry(0.14, 10, 6).translate(0, 0.8, 0), new THREE.CylinderGeometry(0.06, 0.06, 0.44, 8).rotateZ(Math.PI / 2).translate(0, 0.6, 0)]);

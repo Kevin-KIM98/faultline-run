@@ -112,7 +112,7 @@ const SHAPES = {
     return { wood: g.trunk, leaf: g.leaf };
   },
 };
-const GRAIN = { wood: {}, leaf: { grain: 3, grainAmount: 0.8 }, stone: { grain: 12, grainAmount: 0.7 } };
+const GRAIN = { wood: { rim: true, rooted: 1.4 }, leaf: { grain: 3, grainAmount: 0.8, leaf: true, rim: true, rooted: 2.2 }, stone: { grain: 12, grainAmount: 0.7, rim: true, rooted: 1.6 } };
 
 // cfg: data/scenery.json, look: 분위기 (looks.js)
 export function createWilds({ scene, track, shared, course, look, cfg }) {
@@ -206,7 +206,7 @@ export function createWilds({ scene, track, shared, course, look, cfg }) {
         const d = ((n + rnd()) / count) * L;
         spots.push({ x: side * (roadHalf + u), y: surfaceHeight(zones[z], side, u, d) + 0.05, d, ry: rnd() * 6, rx: rnd() * 0.6, k: 0.45 + rnd() * 0.75 });
       }
-      instanced(g, propMaterial(shared, color, 0.08, { show: zones[z].range, hide: [gap[0] - 3, gap[1] + 3], grain: 6, grainAmount: 0.7 }), spots, zones[z].range);
+      instanced(g, propMaterial(shared, color, 0.08, { show: zones[z].range, hide: [gap[0] - 3, gap[1] + 3], grain: 6, grainAmount: 0.7, rim: true }), spots, zones[z].range);
     });
   });
 

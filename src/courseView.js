@@ -134,7 +134,7 @@ export function createCourseView({ scene, shared, track, game, billowCount, scen
       d.scale.setScalar(0.92 + ((Math.abs(z) / 30) % 3) * 0.08);
     };
     instanced(palm.trunk, propMaterial(shared, 0x5a4632, 0.0, { ...onCoast, grain: 3 }), placePalm, palmZ);
-    instanced(palm.leaf, propMaterial(shared, 0x3a5424, 0.1, { ...onCoast, side: THREE.DoubleSide }), placePalm, palmZ);
+    instanced(palm.leaf, propMaterial(shared, 0x3a5424, 0.1, { ...onCoast, side: THREE.DoubleSide, leaf: true }), placePalm, palmZ);
   }
   dummy.scale.set(1, 1, 1);
   dummy.rotation.set(0, 0, 0);
