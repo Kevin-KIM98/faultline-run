@@ -184,6 +184,7 @@ async function boot() {
   const shards = createShards({ scene, shared, capacity: Math.max(...Object.values(quality.levels).map((l) => l.shardMax)) });
   const weather = createWeather({ scene, cfg: look.weather, capacity: Math.max(...Object.values(quality.levels).map((l) => l.weatherMax)), tunnelStart: ranges.tunnelStart });
   const chase = createChaseCamera(camera);
+  chase.setLift(model.camLift);
   Object.assign(chase.settings, { fovBoost: vfxCfg.boost.fov, boostPullBack: vfxCfg.boost.pullBackM, boostShake: vfxCfg.boost.shake, kickFov: vfxCfg.boost.kickFov });
   const seatCam = createCockpitCamera(camera, vfxCfg.cockpit);
   let viewMode = (params.get('view') || store.get(VIEW_KEY)) === 'cockpit' ? 'cockpit' : 'chase';
@@ -193,7 +194,7 @@ async function boot() {
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
   const engine = createEngine(car, audioCfg.engine);
   const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off', course: courseEntry.id, music: (params.get('music') || store.get(MUSIC_KEY)) !== 'off' });
-  const rivalView = createRivalView({ scene, rivals, carCfgs, cfg: rivalsCfg });
+  const rivalView = createRivalView({ scene, rivals, carCfgs, cfg: rivalsCfg, round: Math.max(0, courseList.courses.findIndex((c) => c.id === courseEntry.id)) });
   const placeEl = document.getElementById('place');
   let shownPlace = 0;
   const boostFx = createBoostFx({ scene, cfg: vfxCfg.boost, vfx, widthM: baseCar.size.widthM });
@@ -357,6 +358,7 @@ async function boot() {
     car.setConfig(carCfgs[carIndex]);
     engine.reset();
     showModel(carIndex);
+    chase.setLift(model.camLift);
     $('car-count').textContent = `차 ${carIndex + 1} / ${carCfgs.length}`;
     $('car-name').textContent = entry.name;
     $('car-english').textContent = entry.english;
@@ -772,6 +774,7 @@ async function boot() {
     else if (!started) cine.garage(0.62 + Math.sin(time * 0.22) * 0.95, car, carZ, (garagePanel.offsetWidth + 18) / innerWidth);
     else if (inCar) seatCam.update(dt, car, model.body, model.seat, boostFx.kick);
     model.cockpit.update(dt, car, inCar, engine.ratio);
+    model.top.visible = !inCar; // 지붕 위 부품(지붕 판·짐받이·보조등)은 차 안에서 눈앞을 가린다
     if (inCar !== document.body.classList.contains('in-car')) document.body.classList.toggle('in-car', inCar); // 속도·회전수는 차 안 계기 화면이 보여 준다
     const near = inCar ? vfxCfg.cockpit.nearM : NEAR_M;
     if (camera.near !== near) {

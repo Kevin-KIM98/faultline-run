@@ -42,6 +42,7 @@ const check = (name, ok, detail = '') => {
 
 const DSF = args.includes('--hires') ? 2 : 1; // --hires: 사람에게 보여 줄 2배 해상도 캡처 (GPU 없는 환경에서는 6분 이상)
 const PC = { viewport: { width: 1280, height: 720 }, deviceScaleFactor: DSF };
+const CAR_IDS = JSON.parse(await readFile(join(ROOT, 'data', 'cars.json'), 'utf8')).cars.map((c) => c.id); // 고를 수 있는 차 (순서대로)
 const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: DSF, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1' };
 
 async function open(label, contextOptions, query = '') {
@@ -904,7 +905,8 @@ const scenarios = {
     check('차: ▶ 버튼으로 다음 차', (await id()) === 'bedrock' && (await page.textContent('#car-name')) === '암반');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
-    check('차: ← 키로 넘기면 끝에서 돌아간다', (await id()) === 'surge', await page.textContent('#car-count'));
+    check('차: ← 키로 넘기면 끝에서 돌아간다', (await id()) === CAR_IDS[CAR_IDS.length - 1] && (await page.textContent('#car-count')) === `차 ${CAR_IDS.length} / ${CAR_IDS.length}`, await page.textContent('#car-count'));
+    for (let k = 0; k < CAR_IDS.length && (await id()) !== 'surge'; k++) await page.keyboard.press('ArrowLeft'); // 가장 빠른 차로
     await page.reload();
     await page.waitForFunction(() => window.__game && !document.getElementById('btn-start').disabled);
     check('차: 다시 열어도 고른 차가 남아 있다', (await id()) === 'surge');
@@ -929,8 +931,31 @@ const scenarios = {
     await page.keyboard.press('ArrowRight');
     await page.click('#btn-start');
     await frames(page, 1);
-    check('차: 바꾼 차로 다시 출발한다', (await id()) === 'aftershock' && (await state(page)).phase === 'running' && (await state(page)).distance < 100);
+    check('차: 바꾼 차로 다시 출발한다', (await id()) === CAR_IDS[(CAR_IDS.indexOf('surge') + 3) % CAR_IDS.length] && (await state(page)).phase === 'running' && (await state(page)).distance < 100);
     await context.close();
+  },
+  // 차 열 대: 한 대씩 골라 시작 화면·뒤 시점·운전석 시점이 오류 없이 그려지고 달린다 (PC 높음, 폰 낮음)
+  async carTypes() {
+    for (const [label, opt, name, q] of [['PC', PC, 'pc', '&q=high'], ['폰', PHONE, 'phone', '']]) {
+      for (const car of CAR_IDS) {
+        const before = report.errors.length;
+        const { context, page } = await open(`${label} ${car}`, opt, `?car=${car}&bot&rivals=off${q}`);
+        const picked = (await page.evaluate(() => window.__game.carId)) === car;
+        await frames(page, 3);
+        await page.screenshot({ path: join(OUT, `${name}-80-garage-${car}.png`) });
+        await (name === 'phone' ? page.tap('#btn-start') : page.click('#btn-start'));
+        await page.evaluate(() => (window.__game.warp(700, 210), window.__game.fastForward(0.6), window.__game.setTimeScale(0), window.__game.settleCamera()));
+        await frames(page, 3);
+        const chase = await page.evaluate(() => ({ eye: window.__game.view.eye[1], phase: window.__game.game.phase, kmh: window.__game.car.speedKmh }));
+        await shot(page, `${name}-81-chase-${car}`);
+        await page.evaluate(() => (window.__game.setView('cockpit'), window.__game.setTimeScale(1), window.__game.fastForward(0.3), window.__game.setTimeScale(0)));
+        await frames(page, 3);
+        const seat = await page.evaluate(() => ({ inCar: window.__game.view.inCar, eye: window.__game.view.eye[1], kmh: window.__game.view.cluster.kmh }));
+        await shot(page, `${name}-82-cockpit-${car}`);
+        check(`${label} ${car}: 고른 차로 달리고 두 시점이 그려진다`, picked && chase.phase === 'running' && chase.kmh > 150 && seat.inCar && seat.eye > 0.8 && seat.eye < chase.eye && seat.kmh > 100 && report.errors.length === before, `뒤 시점 눈 ${chase.eye.toFixed(2)}m · 운전석 눈 ${seat.eye.toFixed(2)}m · 오류 ${report.errors.length - before}건`);
+        await context.close();
+      }
+    }
   },
   // 차 고르기: 폰 가로에서 버튼·글자가 겹치거나 잘리지 않는다
   async phoneCars() {

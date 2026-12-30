@@ -1,9 +1,10 @@
 // 경쟁 차량 그리기: 고를 수 있는 차의 모양에 다른 칠을 입혀 쓴다. 자리와 순위는 rivals.js가 정한다.
+// round: 몇 번째 코스인가. 경쟁 차마다 정해 둔 차종 목록(shapes)에서 코스마다 돌아가며 고른다
 import { createCarModel } from './carModel.js';
 
-export function createRivalView({ scene, rivals, carCfgs, cfg }) {
+export function createRivalView({ scene, rivals, carCfgs, cfg, round = 0 }) {
   const views = cfg.cars.map((c) => {
-    const base = carCfgs.find((k) => k.id === c.shape) || carCfgs[0];
+    const base = carCfgs.find((k) => k.id === c.shapes[round % c.shapes.length]) || carCfgs[0];
     const model = createCarModel({ ...base, look: { ...base.look, paint: c.paint } });
     model.root.visible = false;
     scene.add(model.root);

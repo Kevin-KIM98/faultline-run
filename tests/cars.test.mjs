@@ -13,7 +13,7 @@ const DT = 1 / 120;
 const newGame = (carCfg) => createGame({ carCfg, track, courseCfg });
 
 test('차 목록: 이름과 id가 겹치지 않고, 충돌 크기는 모두 같다', () => {
-  assert.ok(cars.length >= 4);
+  assert.equal(cars.length, 10);
   assert.equal(new Set(list.cars.map((c) => c.id)).size, cars.length);
   assert.equal(new Set(list.cars.map((c) => c.name)).size, cars.length);
   assert.ok(list.cars.some((c) => c.id === list.default));

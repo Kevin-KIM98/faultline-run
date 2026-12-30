@@ -1,4 +1,4 @@
-// 운전석 시점: 눈의 자리가 차 네 대 모두에서 유리 지붕 안·차체 위에 있고, 보닛 너머로 도로가 가까이서부터 보인다
+// 운전석 시점: 눈의 자리가 고를 수 있는 차 모두에서 유리 지붕 안·차체 위에 있고, 보닛 너머로 도로가 가까이서부터 보인다
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ const load = (n) => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.
 const cfg = load('vfx').cockpit;
 const cars = load('cars').cars;
 
-test('차 네 대 모두 모양이 있다', () => {
+test('고를 수 있는 차 모두 모양이 있다', () => {
   for (const c of cars) assert.ok(CAR_SHAPES[c.id], `${c.name}의 모양이 없다`);
 });
 

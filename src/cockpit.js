@@ -14,7 +14,7 @@ function bar(a, b, r, mat, sides = 10) {
   return m;
 }
 
-// ── 코드로 그리는 무늬 (한 번 만들어 차 네 대가 함께 쓴다) ──
+// ── 코드로 그리는 무늬 (한 번 만들어 모든 차가 함께 쓴다) ──
 let TEX = null;
 function canvasOf(w, h) {
   const c = document.createElement('canvas');

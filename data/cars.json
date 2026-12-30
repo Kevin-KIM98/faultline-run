@@ -49,6 +49,90 @@
         "body": { "damageMult": 1.0 },
         "sound": { "pitch": 0.96 }
       }
+    },
+    {
+      "id": "tremor",
+      "name": "진동",
+      "english": "TREMOR",
+      "desc": "코가 뭉툭한 머슬 쿠페. 가속과 부스터 힘이 세지만 커브에서 무겁다.",
+      "tune": {
+        "look": { "paint": "#9ad11f", "stripe": "#101112", "rim": "#b9bcc2", "caliper": "#101112" },
+        "speed": { "zeroToHundredSec": 2.7, "topSpeedKmh": 292 },
+        "steering": { "maxLateralSpeedHighMs": 11.9, "grip": 8.2, "bodyRollDeg": 4.2 },
+        "boost": { "topSpeedKmh": 326, "accelMs2": 17 },
+        "body": { "damageMult": 0.9 },
+        "sound": { "pitch": 0.78 }
+      }
+    },
+    {
+      "id": "rockfall",
+      "name": "낙석",
+      "english": "ROCKFALL",
+      "desc": "랠리 해치백. 가장 잘 꺾이고 드리프트로 부스터가 빨리 차지만 최고 속도는 낮다.",
+      "tune": {
+        "look": { "paint": "#f04a1c", "stripe": "#f4f2ec", "rim": "#f4f2ec", "caliper": "#1c1d20" },
+        "speed": { "zeroToHundredSec": 2.8, "topSpeedKmh": 276 },
+        "steering": { "maxLateralSpeedHighMs": 13.9, "grip": 10.6, "bodyRollDeg": 3.2 },
+        "boost": { "topSpeedKmh": 312, "durationSec": 3.2, "driftChargePctPerSec": 30 },
+        "body": { "damageMult": 0.92 },
+        "sound": { "pitch": 1.08 }
+      }
+    },
+    {
+      "id": "granite",
+      "name": "화강",
+      "english": "GRANITE",
+      "desc": "키 큰 오프로드 SUV. 가장 튼튼하지만 느리고 둔하다.",
+      "tune": {
+        "look": { "paint": "#c9b78c", "rim": "#3a3c40", "caliper": "#3a3c40" },
+        "speed": { "zeroToHundredSec": 3.1, "topSpeedKmh": 276 },
+        "steering": { "maxLateralSpeedHighMs": 11.9, "bodyRollDeg": 5.5 },
+        "boost": { "topSpeedKmh": 306 },
+        "body": { "damageMult": 0.5 },
+        "sound": { "pitch": 0.8 }
+      }
+    },
+    {
+      "id": "canyon",
+      "name": "협곡",
+      "english": "CANYON",
+      "desc": "짐칸이 열린 픽업트럭. 튼튼하고 부스터가 오래가지만 출발이 느리다.",
+      "tune": {
+        "look": { "paint": "#18a79c", "rim": "#c7ccd4", "caliper": "#1c1d20" },
+        "speed": { "zeroToHundredSec": 3.12, "topSpeedKmh": 280 },
+        "steering": { "maxLateralSpeedHighMs": 12.0, "grip": 8.7, "bodyRollDeg": 5.2 },
+        "boost": { "topSpeedKmh": 310, "durationSec": 3.4 },
+        "body": { "damageMult": 0.58 },
+        "sound": { "pitch": 0.76 }
+      }
+    },
+    {
+      "id": "mica",
+      "name": "운모",
+      "english": "MICA",
+      "desc": "코가 긴 클래식 로드스터. 부스터가 저절로 빨리 차지만 충격에 약하다.",
+      "tune": {
+        "look": { "paint": "#cfd3d8", "rim": "#d9dce0", "caliper": "#8e1218" },
+        "speed": { "zeroToHundredSec": 2.85, "topSpeedKmh": 288 },
+        "steering": { "maxLateralSpeedHighMs": 13.0, "grip": 9.5, "bodyRollDeg": 3.8 },
+        "boost": { "topSpeedKmh": 322, "passiveChargePctPerSec": 7.5 },
+        "body": { "damageMult": 1.1 },
+        "sound": { "pitch": 1.02 }
+      }
+    },
+    {
+      "id": "epicenter",
+      "name": "진앙",
+      "english": "EPICENTER",
+      "desc": "내구 레이스 경주차. 가속과 코너가 으뜸이지만 부스터가 짧다.",
+      "tune": {
+        "look": { "paint": "#2a2d33", "stripe": "#ffc21a", "rim": "#c9a227", "caliper": "#ffc21a" },
+        "speed": { "zeroToHundredSec": 2.45, "topSpeedKmh": 294 },
+        "steering": { "maxLateralSpeedHighMs": 13.6, "grip": 10.2, "bodyRollDeg": 1.8 },
+        "boost": { "topSpeedKmh": 324, "durationSec": 2.5 },
+        "body": { "damageMult": 1.0 },
+        "sound": { "pitch": 1.22 }
+      }
     }
   ]
 }

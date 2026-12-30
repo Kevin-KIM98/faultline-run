@@ -28,6 +28,7 @@ export function createChaseCamera(camera) {
   let boost = 0;
   let camY = 0;
   let jolt = 0; // 폭발·잔해 충격으로 생긴 흔들림 (금세 가라앉는다)
+  let lift = 0; // 키 큰 차는 앞길이 가려지지 않게 카메라를 올린다 (m)
 
   return {
     settings: SET,
@@ -36,6 +37,9 @@ export function createChaseCamera(camera) {
     },
     kick(amount) {
       jolt = Math.min(1.2, Math.max(jolt, amount));
+    },
+    setLift(m) {
+      lift = m;
     },
     snap(car) {
       jolt = 0;
@@ -66,8 +70,8 @@ export function createChaseCamera(camera) {
 
       // 드리프트하면 차 뒤쪽으로 살짝 돌아 들어간다
       camY += (Math.max(-6, car.y) * 0.75 - camY) * Math.min(1, dt * 5);
-      camera.position.set(camX - Math.sin(yaw) * dist + sx, SET.height + camY + sy, carZ + Math.cos(yaw) * dist);
-      look.set(camX * 0.35 + car.x * 0.65 + Math.sin(yaw) * SET.lookAhead, SET.lookHeight + camY * 0.8, carZ - SET.lookAhead);
+      camera.position.set(camX - Math.sin(yaw) * dist + sx, SET.height + lift + camY + sy, carZ + Math.cos(yaw) * dist);
+      look.set(camX * 0.35 + car.x * 0.65 + Math.sin(yaw) * SET.lookAhead, SET.lookHeight + lift * 0.5 + camY * 0.8, carZ - SET.lookAhead);
       camera.up.set(Math.sin(roll), Math.cos(roll), 0);
       camera.lookAt(look);
       const shown = fov + kick * kick * SET.kickFov;

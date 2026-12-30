@@ -12,7 +12,7 @@ export function buildCarConfig(base, entry) {
   return cfg;
 }
 
-// 시작 화면의 성능 막대 (0~1). 네 대 가운데 가장 좋은 값이 가득 찬 막대, 가장 낮은 값이 40%
+// 시작 화면의 성능 막대 (0~1). 모든 차 가운데 가장 좋은 값이 가득 찬 막대, 가장 낮은 값이 40%
 export function carStats(configs) {
   const pick = {
     '최고 속도': (c) => c.speed.topSpeedKmh,

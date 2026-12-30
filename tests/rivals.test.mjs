@@ -143,7 +143,7 @@ test('부스터로 들이받으면 0.6초 뒤처지고, 그냥 부딪히면 비�
   assert.ok(hit.stun >= 1 && hit.stun <= 3, `받힌 횟수 ${hit.stun}`);
 });
 
-test('실수 없는 주행 시간: 계산값이 자동 운전의 실제 기록과 같다 (차 네 대)', () => {
+test('실수 없는 주행 시간: 계산값이 자동 운전의 실제 기록과 같다 (모든 차)', () => {
   const courseCfg = buildCourseConfig(baseCourse, list.courses[0]);
   for (const entry of carList.cars) {
     const carCfg = buildCarConfig(baseCar, entry);

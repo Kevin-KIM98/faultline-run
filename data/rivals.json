@@ -16,9 +16,9 @@
   "bump": { "lengthM": 4.8, "widthM": 2.0, "pushMs": 6, "lostSec": 0.6, "againSec": 1.5 },
   "defaultGrid": ["red", "blue", "green", "violet", "me"],
   "cars": [
-    { "id": "red", "name": "레드", "shape": "aftershock", "paint": "#c4161c", "color": "#ff5a4f" },
-    { "id": "blue", "name": "블루", "shape": "surge", "paint": "#1650c8", "color": "#5aa2ff" },
-    { "id": "green", "name": "그린", "shape": "bedrock", "paint": "#1f8a3c", "color": "#5fd67c" },
-    { "id": "violet", "name": "바이올렛", "shape": "fault", "paint": "#7a2fc0", "color": "#c08cff" }
+    { "id": "red", "name": "레드", "shapes": ["aftershock", "tremor", "epicenter"], "paint": "#c4161c", "color": "#ff5a4f" },
+    { "id": "blue", "name": "블루", "shapes": ["surge", "rockfall", "mica"], "paint": "#1650c8", "color": "#5aa2ff" },
+    { "id": "green", "name": "그린", "shapes": ["bedrock", "granite", "canyon", "tremor"], "paint": "#1f8a3c", "color": "#5fd67c" },
+    { "id": "violet", "name": "바이올렛", "shapes": ["fault", "mica", "epicenter", "rockfall", "granite"], "paint": "#7a2fc0", "color": "#c08cff" }
   ]
 }
