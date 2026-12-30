@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점(실내 실사화·흔들림 수정 포함)·폰 시작 화면 정리도 승인·배포됨. 실제 기기의 fps 수치는 아직 받지 못했다.
+- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점(실내 실사화·흔들림 수정 포함)·폰 시작 화면 정리도 승인·배포됨. **운전석 지도 화면(작업 브랜치)은 승인 대기.** 실제 기기의 fps 수치는 아직 받지 못했다.
 
 ## 실행·확인
 ```bash
@@ -35,7 +35,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/carModel.js`, `src/carBody.js`, `src/trafficModel.js` | 주인공 차와 교통 차량 (단면을 이어 만든 곡면, 독자 디자인) |
 | `src/audio.js`, `src/synth.js`, `src/engine.js` | 소리 재생, 파형 합성, 엔진 회전수. synth·engine은 브라우저 없음 |
 | `src/musicScore.js`, `src/music.js` | 배경 음악(임시, 코드 합성): 악보 계산(브라우저 없음) / 연주. 곡 설정은 `audio.json`의 `music` |
-| `src/props.js`, `src/minimap.js` | 잔해·나무·표지판 모양, 미니맵 |
+| `src/props.js`, `src/minimap.js` | 잔해·나무·표지판 모양, 미니맵(운전석 안 지도 화면도 같은 그리기를 쓴다) |
 | `src/autoScale.js`, `src/hazards.js` | 느릴 때 해상도를 낮추는 규칙(three.js 없음), 구덩이·균열·폭발 자국 셰이더 |
 | `src/world.js`, `src/buildings.js`, `src/street.js` | 하늘·조명·보도 / 건물(창·상가·간판) / 가로등·신호등·가로수 (300m 구간 × 4) |
 | `src/road.js` | 젖은 노면. 높음 = 거울 카메라 실시간 반사, 낮음 = 계산식 반사 |

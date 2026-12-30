@@ -26,7 +26,7 @@ import { createCineCamera } from './cineCamera.js';
 import { createDirector } from './director.js';
 import { createInput } from './input.js';
 import { createHud } from './hud.js';
-import { createMinimap } from './minimap.js';
+import { createMinimap, drawNavMap } from './minimap.js';
 import { createEngine } from './engine.js';
 import { createAudio } from './audio.js';
 import { createAutoScale } from './autoScale.js';
@@ -169,7 +169,7 @@ async function boot() {
       // 운전석 실내 (운전석 시점일 때만 보인다)
       const shape = CAR_SHAPES[carCfgs[i].id] || CAR_SHAPES.fault;
       const seat = seatOf(shape, vfxCfg.cockpit);
-      const cockpit = createCockpit({ shape, seat, cfg: vfxCfg.cockpit, paint: models.get(i).paint, body: models.get(i).body });
+      const cockpit = createCockpit({ shape, seat, cfg: vfxCfg.cockpit, paint: models.get(i).paint, body: models.get(i).body, drawMap: (ctx, w, h, accent) => drawNavMap(ctx, w, h, { game, track, rivals }, accent) });
       models.get(i).body.add(cockpit.group);
       Object.assign(models.get(i), { seat, cockpit });
       Object.assign(models.get(i).flameSize, vfxCfg.boost.flame);
@@ -899,7 +899,7 @@ async function boot() {
       engine.reset();
     },
     get view() {
-      return { mode: viewMode, inCar, eye: camera.position.toArray(), near: camera.near, fov: camera.fov, cluster: { ...model.cockpit.shown } };
+      return { mode: viewMode, inCar, eye: camera.position.toArray(), near: camera.near, fov: camera.fov, cluster: { ...model.cockpit.shown }, map: model.cockpit.mapInfo };
     },
     // 점검용: 차 안의 한 점(차체 기준 자리)이 화면 어디에 그려지는지 (px). 운전석 시점의 떨림을 잴 때 쓴다
     seatProbe(local = [0, model.seat.y - 0.3, model.seat.z - 0.5]) {

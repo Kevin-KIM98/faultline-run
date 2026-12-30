@@ -784,6 +784,7 @@ const scenarios = {
         G.setInput({ steer: 0, brake: false, boost: true });
         let step = 0;
         let last = null;
+        const mapBefore = G.view.map;
         const t0 = performance.now();
         while (performance.now() - t0 < 2500) {
           await new Promise((r) => requestAnimationFrame(r));
@@ -793,9 +794,10 @@ const scenarios = {
         }
         G.setInput(null);
         G.setTimeScale(0);
-        return { step, kmh: Math.round(G.car.speedKmh), shown: G.view.cluster.kmh, boosting: G.car.boosting };
+        return { step, kmh: Math.round(G.car.speedKmh), shown: G.view.cluster.kmh, boosting: G.car.boosting, mapBefore, mapAfter: G.view.map };
       });
       check(`${label} 운전석: 부스터로 달려도 실내가 화면에서 떨리지 않는다`, steady.step < 3, `한 프레임에 최대 ${steady.step.toFixed(1)}px (고치기 전 17px)`);
+      check(`${label} 운전석: 지도 화면이 달리는 동안 계속 바뀐다`, steady.mapAfter.draws >= steady.mapBefore.draws + 2 && steady.mapAfter.sum !== steady.mapBefore.sum, `2.5초 동안 ${steady.mapAfter.draws - steady.mapBefore.draws}번 다시 그림`);
       check(`${label} 운전석: 계기 화면이 실제 속도를 보여 준다`, Math.abs(steady.shown - steady.kmh) <= 12, `화면 ${steady.shown} / 실제 ${steady.kmh} km/h`);
       await page.evaluate(() => (window.__game.warp(520, 230), window.__game.fastForward(0.5)));
       await frames(page, 3);

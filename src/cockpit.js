@@ -304,8 +304,9 @@ function drawSide(ctx, kind, accent) {
 }
 
 // shape: carShapes의 모양, seat: 눈의 자리 { y, z }, cfg: vfx.json의 cockpit
+// drawMap(ctx, w, h, 강조색): 왼쪽 화면에 실제 앞길 지도를 그리는 함수 (없으면 고정된 그림)
 // paint: 차체 재질, body: 차체 묶음 → 운전석 시점일 때 계기판 뒤쪽 차체를 잘라 내고 그 자리에 실내를 보인다
-export function createCockpit({ shape, seat, cfg, paint, body }) {
+export function createCockpit({ shape, seat, cfg, paint, body, drawMap }) {
   const T = textures();
   const group = new THREE.Group();
   group.visible = false;
@@ -421,10 +422,12 @@ export function createCockpit({ shape, seat, cfg, paint, body }) {
   screen.rotation.x = -0.1; // 눈 쪽으로 조금 눕힌다
 
   // ── 옆 화면 두 장: 계기판 위에 서 있고 운전자 쪽으로 돌아 있다 ──
+  const mapScreen = {};
   for (const [s, kind] of [[-1, 'map'], [1, 'tyres']]) {
     const [c, ctx] = canvasOf(256, 128);
     drawSide(ctx, kind, accentCss);
     const t = new THREE.CanvasTexture(c);
+    if (kind === 'map') Object.assign(mapScreen, { ctx, tex: t, canvas: c });
     t.colorSpace = THREE.SRGBColorSpace;
     const pod = new THREE.Group();
     const u = 0.345 / W;
@@ -559,11 +562,20 @@ export function createCockpit({ shape, seat, cfg, paint, body }) {
   const turn = (cfg.wheelTurnDeg * Math.PI) / 180;
   const shown = { kmh: -1, gear: -1, rev: -1, boost: -1, boosting: null };
   let wait = 0;
+  let mapWait = 0;
+  let mapDraws = 0;
   return {
     group,
     // 점검용: 계기 화면에 지금 그려져 있는 값
     get shown() {
       return shown;
+    },
+    // 점검용: 지도 화면을 몇 번 그렸나, 지금 그림의 요약값(그림이 바뀌면 달라진다)
+    get mapInfo() {
+      const d = mapScreen.ctx.getImageData(0, 0, mapScreen.canvas.width, mapScreen.canvas.height).data;
+      let sum = 0;
+      for (let i = 0; i < d.length; i += 52) sum = (sum * 31 + d[i]) % 1000003;
+      return { draws: mapDraws, sum };
     },
     // 운전석 시점에서 흐려지지 않을 범위의 위쪽 끝 (보닛 앞머리, 차 기준 자리)
     hoodTip: [0, rowAt(shape.body, shape.body[0][0] + 0.35, 2), shape.body[0][0] + 0.35],
@@ -577,6 +589,14 @@ export function createCockpit({ shape, seat, cfg, paint, body }) {
       body.updateWorldMatrix(true, false);
       cut.copy(localCut).applyMatrix4(body.matrixWorld);
       wheel.rotation.z = -car.steer * turn;
+      // 지도 화면: 달리는 동안 정해진 횟수로 다시 그린다
+      mapWait -= dt;
+      if (drawMap && mapWait <= 0) {
+        drawMap(mapScreen.ctx, mapScreen.canvas.width, mapScreen.canvas.height, accentCss);
+        mapScreen.tex.needsUpdate = true;
+        mapWait = 1 / cfg.screenHz;
+        mapDraws++;
+      }
       // 계기 화면: 값이 바뀌었을 때만, 정해진 횟수로 다시 그린다
       wait -= dt;
       if (wait > 0) return;
