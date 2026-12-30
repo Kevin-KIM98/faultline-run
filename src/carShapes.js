@@ -159,3 +159,29 @@ export const CAR_SHAPES = {
     spokes: [3, 0.1],
   },
 };
+
+// 모양 표(body·cabin)의 한 열을 z 자리에서 읽는다 (사이는 곧게 잇는다)
+export function rowAt(rows, z, col) {
+  if (z <= rows[0][0]) return rows[0][col];
+  for (let i = 1; i < rows.length; i++) {
+    if (z <= rows[i][0]) {
+      const t = (z - rows[i - 1][0]) / (rows[i][0] - rows[i - 1][0]);
+      return rows[i - 1][col] + (rows[i][col] - rows[i - 1][col]) * t;
+    }
+  }
+  return rows[rows.length - 1][col];
+}
+
+// 운전석 눈의 자리 (차 가운데 자리): 유리 지붕이 가장 높은 곳 아래. cfg: vfx.json의 cockpit
+export function seatOf(shape, cfg) {
+  const peak = shape.cabin.reduce((a, c) => (c[2] > a[2] ? c : a));
+  const z = peak[0] + cfg.backM;
+  return { y: rowAt(shape.cabin, z, 2) - cfg.headroomM, z };
+}
+
+// 그 눈에서 보닛에 가려지지 않는 가장 가까운 노면까지의 거리 (m, 차 가운데 줄)
+export function roadVisibleFromM(shape, seat) {
+  let slope = Infinity; // 보닛을 넘겨 보는 가장 완만한 내리막
+  for (let z = seat.z - 0.3; z >= shape.body[0][0]; z -= 0.05) slope = Math.min(slope, (seat.y - rowAt(shape.body, z, 2)) / (seat.z - z));
+  return slope > 0 ? seat.y / slope : Infinity;
+}

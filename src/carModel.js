@@ -342,6 +342,8 @@ export function createCarModel(cfg) {
 
   return {
     root,
+    body,
+    paint,
     shadow,
     flameSize,
     rearWheelOffsets: [

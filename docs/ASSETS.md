@@ -24,6 +24,7 @@
 | weather | 입자 | 비·눈·꽃잎·낙엽·모래먼지 (`src/weather.js`) | 완료 (코드) | - |
 | course_thumb ×12 | 사진 | 게임 화면을 직접 찍은 작은 사진 (`assets/courses/*.jpg`, `tools/thumbs.mjs`) | 완료 (자체 제작) | - |
 | tunnel, finish_gate, road_sign | 3D | 둥근 천장, 돌테 입구, 표지판(글자는 기기 글꼴로 그림), 빛나는 문 | 완료 (코드) | - |
+| cockpit_interior ×4 | 3D | 운전석 시점의 실내: 계기판, 운전대, 바닥·옆벽 (`src/cockpit.js`, 차 모양에 맞춰 코드로 생성, 독자 모양·로고 없음) | 완료 (코드) | - |
 | ui_hud | 화면 | HTML·CSS (진행 막대, 내구도, 결과·멈춤 화면) | 완료 (코드) | - |
 | sfx_engine, sfx_wind, sfx_tire, sfx_* (충돌·폭발·붕괴 등 14종) | 소리 | 코드로 합성 (`src/synth.js`), 음원 파일 없음 | 완료 (코드) | - |
 | bgm ×12 | 음악 | 코스마다 한 곡. 코드로 합성한 임시 곡 (`src/musicScore.js`가 악보, `src/music.js`가 연주, 음원 파일 없음) | 임시 (코드) | 사용자가 만든 곡(Suno 등)을 받으면 교체. 그때 라이선스·요금제를 여기에 적는다 |

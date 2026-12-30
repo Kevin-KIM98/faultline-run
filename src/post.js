@@ -10,6 +10,7 @@ const FinalShader = {
     tDiffuse: { value: null },
     uCenter: { value: new THREE.Vector2(0.5, 0.55) }, // 소실점
     uCarPos: { value: new THREE.Vector2(0.5, 0.35) }, // 차의 화면 위치 (흐려지지 않게)
+    uCockpit: { value: 0 }, // 1 = 운전석 시점: uCarPos(보닛 앞머리)보다 아래는 차 안이므로 흐리지 않는다
     uBlur: { value: 0 },
     uLines: { value: 0 },
     uBoost: { value: 0 },
@@ -32,6 +33,7 @@ const FinalShader = {
     uniform sampler2D tDiffuse;
     uniform vec2 uCenter;
     uniform vec2 uCarPos;
+    uniform float uCockpit;
     uniform float uBlur;
     uniform float uLines;
     uniform float uBoost;
@@ -58,10 +60,11 @@ const FinalShader = {
       float r = length(dirA);
       vec3 col;
 
+      float outside = mix(1.0, smoothstep(uCarPos.y - 0.02, uCarPos.y + 0.1, vUv.y), uCockpit); // 운전석 시점에서 차 밖인 정도
       #ifdef MOTION_BLUR
         // 소실점에서 멀수록 세게, 차 주변은 또렷하게
         vec2 dc = (vUv - uCarPos) * vec2(uAspect * 0.75, 1.25);
-        float carMask = smoothstep(0.10, 0.30, length(dc));
+        float carMask = mix(smoothstep(0.10, 0.30, length(dc)), outside, uCockpit);
         float amt = uBlur * smoothstep(0.12, 0.95, r) * carMask * 0.085;
         float jitter = hash(vUv * 917.0 + uTime) - 0.5;
         col = vec3(0.0);
@@ -93,7 +96,7 @@ const FinalShader = {
         float rnd = hash(vec2(seg, 3.0));
         float flow = fract(r * (1.2 + rnd) - uTime * (2.5 + rnd * 3.0) + rnd * 7.0);
         float line = step(0.90, rnd) * smoothstep(0.0, 0.15, flow) * smoothstep(0.55, 0.15, flow);
-        line *= smoothstep(0.45, 0.95, r) * (1.0 - smoothstep(0.35, 0.5, abs(fract(ang * 28.0) - 0.5)));
+        line *= outside * smoothstep(0.45, 0.95, r) * (1.0 - smoothstep(0.35, 0.5, abs(fract(ang * 28.0) - 0.5)));
         col += mix(vec3(1.0, 0.86, 0.62), vec3(0.55, 0.85, 1.25), uBoost) * line * lines * 0.55;
       }
 
@@ -187,6 +190,7 @@ export function createPost(renderer, scene, camera) {
       u.uCenter.value.set(proj.x * 0.5 + 0.5, proj.y * 0.5 + 0.5);
       proj.copy(state.carPos).project(camera);
       u.uCarPos.value.set(proj.x * 0.5 + 0.5, proj.y * 0.5 + 0.5);
+      u.uCockpit.value = state.cockpit ? 1 : 0;
       const s = Math.max(0, state.speedRatio - 0.25) / 0.75;
       u.uBlur.value = Math.min(1.6, s * s * 1.0 + state.boost * (state.boostLook ? state.boostLook.blur : 0.6));
       u.uLines.value = Math.min(1.5, s * s + state.boost * 0.5);

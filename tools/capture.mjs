@@ -756,6 +756,65 @@ const scenarios = {
     }
   },
 
+  // 운전석 1인칭 시점: 버튼·C 키로 바꾸고, 차 안에서 보이며, 연출은 바깥 카메라, 설정이 남는다
+  async cockpit() {
+    for (const [label, opt, name] of [['PC', PC, 'pc'], ['폰', PHONE, 'phone']]) {
+      const { context, page } = await open(`${label} 운전석`, opt, `?bot&rivals=off${name === 'phone' ? '' : '&q=high'}`);
+      const view = () => page.evaluate(() => ({ ...window.__game.view, car: [window.__game.car.x, window.__game.car.y], label: document.querySelector('#btn-view b').textContent, phase: window.__game.game.phase }));
+      const settle = async () => {
+        await page.evaluate(() => window.__game.fastForward(0.3));
+        await frames(page, 3);
+      };
+      await page.click('#btn-start');
+      await settle();
+      let v = await view();
+      check(`${label} 운전석: 처음은 뒤에서 보는 시점`, v.mode === 'chase' && !v.inCar && v.label === '뒤' && v.eye[1] > 1.6, `눈 높이 ${v.eye[1].toFixed(2)}m`);
+      await page.click('#btn-view');
+      await settle();
+      v = await view();
+      check(`${label} 운전석: "시점" 버튼을 누르면 차 안에서 본다`, v.mode === 'cockpit' && v.inCar && v.label === '운전석' && v.eye[1] < 1.3 && Math.abs(v.eye[0] - v.car[0]) < 0.4, `눈 높이 ${v.eye[1].toFixed(2)}m, 차와 좌우 차이 ${Math.abs(v.eye[0] - v.car[0]).toFixed(2)}m`);
+      check(`${label} 운전석: 설정이 기기에 남는다`, (await page.evaluate(() => localStorage.getItem('faultline.view'))) === 'cockpit');
+      await page.evaluate(() => (window.__game.warp(520, 230), window.__game.fastForward(0.5), window.__game.setTimeScale(0)));
+      await frames(page, 3);
+      await shot(page, `${name}-70-cockpit`);
+      // 부스터: 차 안에서도 화면이 가려지지 않는다 (밝기가 날아가지 않는다)
+      await page.evaluate(() => (window.__game.setTimeScale(1), window.__game.setInput({ steer: 0, brake: false, boost: true }), window.__game.fastForward(0.8), window.__game.setTimeScale(0)));
+      await frames(page, 3);
+      await shot(page, `${name}-71-cockpit-boost`);
+      await page.evaluate(() => (window.__game.setInput(null), window.__game.setTimeScale(1)));
+      // 점프: 슬로모션 장면은 바깥 카메라, 끝나면 다시 차 안
+      // (다른 연출 점검과 같은 방식: 점프 직전까지 빨리 돌리고, 실제 시간으로 흘려 보낸다)
+      const until = (test) => page.waitForFunction(new Function(`const G = window.__game; const s = G.director.shot; const v = G.view; return ${test};`), null, { polling: 'raf', timeout: 90000 });
+      await page.evaluate(() => window.__game.setTimeScale(0));
+      await runUntil(page, 'car.distance > g.course.jump.lip - 20');
+      await page.evaluate(() => window.__game.setTimeScale(1));
+      await until('s && s.name === "jump" && s.t > 0.35');
+      const mid = await view();
+      await until('!s');
+      await frames(page, 2);
+      const after = await view();
+      const jump = { outside: !mid.inCar && mid.near > 0.25, back: after.inCar || after.phase !== 'running', phase: after.phase };
+      check(`${label} 운전석: 점프 장면은 바깥에서, 끝나면 다시 차 안`, jump.outside && jump.back, JSON.stringify(jump));
+      if (name === 'pc') {
+        await page.keyboard.press('KeyC');
+        await settle();
+        v = await view();
+        check('PC 운전석: C 키로 뒤 시점으로 돌아온다', v.mode === 'chase' && !v.inCar && v.near > 0.25);
+      } else {
+        const boxes = await page.evaluate(() => ['#btn-view', '#btn-sound', '#btn-quality', '#btn-pause', '#btn-full', '.hud-progress', '.minimap', '.tbtn-boost'].map((s) => {
+          const e = document.querySelector(s);
+          const r = e && !e.hidden && e.offsetParent !== null ? e.getBoundingClientRect() : null;
+          return r && r.width ? { s, l: r.left, t: r.top, r: r.right, b: r.bottom } : null;
+        }).filter(Boolean));
+        const hits = [];
+        const me = boxes.find((b) => b.s === '#btn-view');
+        for (const b of boxes) if (b !== me && me.l < b.r && b.l < me.r && me.t < b.b && b.t < me.b) hits.push(b.s);
+        check('폰 운전석: "시점" 버튼이 다른 버튼·표시와 겹치지 않고 화면 안에 있다', hits.length === 0 && me.l >= 0 && me.r <= (await page.evaluate(() => innerWidth)), hits.join(', '));
+      }
+      await context.close();
+    }
+  },
+
   async soundAndGauges() {
     for (const [label, opt, tag] of [['PC', PC, 'pc'], ['폰', PHONE, 'phone']]) {
       const { context, page } = await open(`${label} 소리`, opt, '?bot');

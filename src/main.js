@@ -19,6 +19,9 @@ import { createEffects } from './effects.js';
 import { planRuins, leanAt } from './ruins.js';
 import { createPost } from './post.js';
 import { createChaseCamera } from './chaseCamera.js';
+import { createCockpitCamera } from './cockpitCamera.js';
+import { createCockpit } from './cockpit.js';
+import { CAR_SHAPES, seatOf } from './carShapes.js';
 import { createCineCamera } from './cineCamera.js';
 import { createDirector } from './director.js';
 import { createInput } from './input.js';
@@ -36,6 +39,7 @@ const BEST_KEY = 'faultline.best'; // 코스 1. 다른 코스는 뒤에 .코스i
 const COURSE_KEY = 'faultline.course';
 const SOUND_KEY = 'faultline.sound';
 const MUSIC_KEY = 'faultline.music'; // 'off'면 배경 음악 없이
+const VIEW_KEY = 'faultline.view'; // 'cockpit'이면 운전석 시점
 const CAR_KEY = 'faultline.car';
 const RIVALS_KEY = 'faultline.rivals'; // 'off' 또는 단계(easy·normal·hard)
 const TOUR_KEY = 'faultline.tour'; // 'off'면 연속 주행 없이
@@ -124,8 +128,10 @@ async function boot() {
   const canvas = document.getElementById('game');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
   renderer.autoClear = true;
+  renderer.localClippingEnabled = true; // 운전석 시점에서 차체 뒤쪽을 잘라 낸다 (cockpit.js)
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 2600);
+  const NEAR_M = 0.3;
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, NEAR_M, 2600);
 
   const sunBase = new THREE.Vector3().fromArray(look.sunDir || track.sunDirection).normalize();
   const shared = {
@@ -160,6 +166,12 @@ async function boot() {
     if (model) model.root.visible = false;
     if (!models.has(i)) {
       models.set(i, createCarModel(carCfgs[i]));
+      // 운전석 실내 (운전석 시점일 때만 보인다)
+      const shape = CAR_SHAPES[carCfgs[i].id] || CAR_SHAPES.fault;
+      const seat = seatOf(shape, vfxCfg.cockpit);
+      const cockpit = createCockpit({ shape, seat, cfg: vfxCfg.cockpit, paint: models.get(i).paint, body: models.get(i).body });
+      models.get(i).body.add(cockpit.group);
+      Object.assign(models.get(i), { seat, cockpit });
       Object.assign(models.get(i).flameSize, vfxCfg.boost.flame);
       scene.add(models.get(i).root);
     }
@@ -173,6 +185,9 @@ async function boot() {
   const weather = createWeather({ scene, cfg: look.weather, capacity: Math.max(...Object.values(quality.levels).map((l) => l.weatherMax)), tunnelStart: ranges.tunnelStart });
   const chase = createChaseCamera(camera);
   Object.assign(chase.settings, { fovBoost: vfxCfg.boost.fov, boostPullBack: vfxCfg.boost.pullBackM, boostShake: vfxCfg.boost.shake, kickFov: vfxCfg.boost.kickFov });
+  const seatCam = createCockpitCamera(camera, vfxCfg.cockpit);
+  let viewMode = (params.get('view') || store.get(VIEW_KEY)) === 'cockpit' ? 'cockpit' : 'chase';
+  let inCar = false; // 지금 화면이 운전석 시점인가 (연출·시작 화면에서는 아니다)
   const cine = createCineCamera(camera, vfxCfg.cine);
   const director = createDirector(vfxCfg.cine, course.jump, courseCfg.jump.gravityMs2);
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
@@ -188,7 +203,7 @@ async function boot() {
     shards: { burst: (o) => shards.burst({ ...o, z: -(o.d - base) }) },
     game,
     track,
-    kick: chase.kick,
+    kick: (amount) => (chase.kick(amount), seatCam.kick(amount)),
     ruins,
     audio,
     look,
@@ -289,6 +304,7 @@ async function boot() {
     spray.clear();
     shards.clear();
     chase.snap(car);
+    seatCam.snap(car);
     fx.reset();
     director.reset();
     engine.reset();
@@ -541,8 +557,19 @@ async function boot() {
     lastOrder = rank && game.phase === 'finished' ? rank.map((r) => r.id) : null;
   }
 
-  const input = createInput({ onRestart: restart, onQuality: toggleQuality, onMute: toggleSound, onPause: () => !contextLost && setPaused(!paused), controls });
+  const input = createInput({ onRestart: restart, onQuality: toggleQuality, onMute: toggleSound, onView: () => started && !paused && toggleView(), onPause: () => !contextLost && setPaused(!paused), controls });
   document.getElementById('btn-quality').addEventListener('click', toggleQuality);
+  // 시점: 뒤 ↔ 운전석
+  const viewBtn = document.getElementById('btn-view');
+  function setView(mode) {
+    viewMode = mode === 'cockpit' ? 'cockpit' : 'chase';
+    store.set(VIEW_KEY, viewMode);
+    viewBtn.querySelector('b').textContent = viewMode === 'cockpit' ? '운전석' : '뒤';
+    seatCam.snap(car);
+  }
+  const toggleView = () => setView(viewMode === 'cockpit' ? 'chase' : 'cockpit');
+  viewBtn.addEventListener('click', toggleView);
+  viewBtn.querySelector('b').textContent = viewMode === 'cockpit' ? '운전석' : '뒤';
   document.getElementById('btn-restart').addEventListener('click', restart);
   document.getElementById('btn-retry').addEventListener('click', restart);
   document.getElementById('btn-continue').addEventListener('click', continueRun);
@@ -615,6 +642,7 @@ async function boot() {
       if (e.type !== 'bump') continue;
       hud.toast(`${e.rival.name} 밀어내기!`, 'good');
       chase.kick(0.4);
+      seatCam.kick(0.4);
     }
     for (const e of game.drainEvents()) {
       fx.onEvent(e);
@@ -738,8 +766,17 @@ async function boot() {
     document.body.classList.toggle('boosting', car.boosting && started);
     chase.update(dt, car, carZ, time, danger, boostFx.kick);
     const shot = director.shot;
+    // 운전석 시점은 달리는 동안에만. 점프·도착 연출과 시작 화면은 바깥 카메라
+    inCar = viewMode === 'cockpit' && started && !shot;
     if (shot) cine.apply(shot, car, carZ);
     else if (!started) cine.garage(0.62 + Math.sin(time * 0.22) * 0.95, car, carZ, (garagePanel.offsetWidth + 18) / innerWidth);
+    else if (inCar) seatCam.update(dt, car, carZ, time, model.seat, danger, boostFx.kick);
+    model.cockpit.update(dt, car, inCar);
+    const near = inCar ? vfxCfg.cockpit.nearM : NEAR_M;
+    if (camera.near !== near) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
     hud.setCine(shot ? shot.name : '');
     world.follow(carZ, d, !!shot || !started);
     world.updateLeans(base, leanOf);
@@ -766,7 +803,12 @@ async function boot() {
     // 화면이 빨려 들어가는 점: 평소엔 길 앞, 연출 카메라일 때는 차
     if (shot || !started) aheadPos.copy(carPos);
     else aheadPos.set(car.x * 0.4, 1.2, carZ - 400);
-    renderScene = () => post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, kick: boostFx.kick, boostLook: vfxCfg.boost.screen, danger, flash: fx.flash, time, carPos, aheadPos });
+    if (inCar) {
+      // 운전석: 보닛 앞머리보다 아래(차 안)는 흐리지 않는다
+      const [, hy, hz] = model.cockpit.hoodTip;
+      carPos.set(car.x - hz * Math.sin(car.yaw), Math.max(car.y, -6) + hy, carZ + hz * Math.cos(car.yaw));
+    }
+    renderScene = () => post.render({ speedRatio: (car.speed / car.vTop) * (shot ? 0.45 : 1), boost: chase.boostLevel, kick: boostFx.kick, boostLook: vfxCfg.boost.screen, danger, flash: fx.flash, time, carPos, aheadPos, cockpit: inCar });
     renderScene();
 
     audio.update(director.timeScale);
@@ -779,6 +821,7 @@ async function boot() {
 
   pickCar(carIndex);
   chase.snap(car);
+  seatCam.snap(car);
   requestAnimationFrame(frame);
 
   statusEl.textContent = courseEntry.goal;
@@ -849,10 +892,15 @@ async function boot() {
       spray.clear();
       shards.clear();
       chase.snap(car);
+      seatCam.snap(car);
       fx.reset();
       director.reset();
       engine.reset();
     },
+    get view() {
+      return { mode: viewMode, inCar, eye: camera.position.toArray(), near: camera.near, fov: camera.fov };
+    },
+    setView,
     // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)
     settleCamera() {
       const carZ = -(car.distance - base);

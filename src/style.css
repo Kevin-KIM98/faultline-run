@@ -747,6 +747,12 @@ body[data-cine='finish'] #touch {
     top: 42px;
     right: 0;
   }
+  #btn-view {
+    position: absolute;
+    top: 42px;
+    right: 76px;
+    white-space: nowrap;
+  }
 }
 .air {
   position: absolute;
