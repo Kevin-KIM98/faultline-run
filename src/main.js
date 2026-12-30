@@ -770,8 +770,9 @@ async function boot() {
     inCar = viewMode === 'cockpit' && started && !shot;
     if (shot) cine.apply(shot, car, carZ);
     else if (!started) cine.garage(0.62 + Math.sin(time * 0.22) * 0.95, car, carZ, (garagePanel.offsetWidth + 18) / innerWidth);
-    else if (inCar) seatCam.update(dt, car, carZ, time, model.seat, danger, boostFx.kick);
-    model.cockpit.update(dt, car, inCar);
+    else if (inCar) seatCam.update(dt, car, model.body, model.seat, boostFx.kick);
+    model.cockpit.update(dt, car, inCar, engine.ratio);
+    if (inCar !== document.body.classList.contains('in-car')) document.body.classList.toggle('in-car', inCar); // 속도·회전수는 차 안 계기 화면이 보여 준다
     const near = inCar ? vfxCfg.cockpit.nearM : NEAR_M;
     if (camera.near !== near) {
       camera.near = near;
@@ -898,7 +899,13 @@ async function boot() {
       engine.reset();
     },
     get view() {
-      return { mode: viewMode, inCar, eye: camera.position.toArray(), near: camera.near, fov: camera.fov };
+      return { mode: viewMode, inCar, eye: camera.position.toArray(), near: camera.near, fov: camera.fov, cluster: { ...model.cockpit.shown } };
+    },
+    // 점검용: 차 안의 한 점(차체 기준 자리)이 화면 어디에 그려지는지 (px). 운전석 시점의 떨림을 잴 때 쓴다
+    seatProbe(local = [0, model.seat.y - 0.3, model.seat.z - 0.5]) {
+      const p = model.body.localToWorld(new THREE.Vector3(...local)).project(camera);
+      const far = new THREE.Vector3(camera.position.x, 30, camera.position.z - 600).project(camera);
+      return [(p.x * 0.5 + 0.5) * innerWidth, (0.5 - p.y * 0.5) * innerHeight, (far.x * 0.5 + 0.5) * innerWidth, (0.5 - far.y * 0.5) * innerHeight];
     },
     setView,
     // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)

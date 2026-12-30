@@ -777,6 +777,28 @@ const scenarios = {
       await page.evaluate(() => (window.__game.warp(520, 230), window.__game.fastForward(0.5), window.__game.setTimeScale(0)));
       await frames(page, 3);
       await shot(page, `${name}-70-cockpit`);
+      // 계기 화면이 실제 값을 보여 주고, 달리는 동안 실내(계기판·운전대)가 화면에서 떨리지 않는다
+      const steady = await page.evaluate(async () => {
+        const G = window.__game;
+        G.setTimeScale(1);
+        G.setInput({ steer: 0, brake: false, boost: true });
+        let step = 0;
+        let last = null;
+        const t0 = performance.now();
+        while (performance.now() - t0 < 2500) {
+          await new Promise((r) => requestAnimationFrame(r));
+          const p = G.seatProbe();
+          if (last && G.view.inCar) step = Math.max(step, Math.hypot(p[0] - last[0], p[1] - last[1]));
+          last = p;
+        }
+        G.setInput(null);
+        G.setTimeScale(0);
+        return { step, kmh: Math.round(G.car.speedKmh), shown: G.view.cluster.kmh, boosting: G.car.boosting };
+      });
+      check(`${label} 운전석: 부스터로 달려도 실내가 화면에서 떨리지 않는다`, steady.step < 3, `한 프레임에 최대 ${steady.step.toFixed(1)}px (고치기 전 17px)`);
+      check(`${label} 운전석: 계기 화면이 실제 속도를 보여 준다`, Math.abs(steady.shown - steady.kmh) <= 12, `화면 ${steady.shown} / 실제 ${steady.kmh} km/h`);
+      await page.evaluate(() => (window.__game.warp(520, 230), window.__game.fastForward(0.5)));
+      await frames(page, 3);
       // 부스터: 차 안에서도 화면이 가려지지 않는다 (밝기가 날아가지 않는다)
       await page.evaluate(() => (window.__game.setTimeScale(1), window.__game.setInput({ steer: 0, brake: false, boost: true }), window.__game.fastForward(0.8), window.__game.setTimeScale(0)));
       await frames(page, 3);

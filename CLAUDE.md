@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점도 승인·배포됨. 실제 기기의 fps 수치는 아직 받지 못했다.
+- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점도 승인·배포됨. **운전석 실내 실사화·흔들림 수정(작업 브랜치)은 승인 대기.** 실제 기기의 fps 수치는 아직 받지 못했다.
 
 ## 실행·확인
 ```bash
@@ -45,7 +45,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/shards.js`, `src/boostFx.js` | 부스터로 부술 때 튀는 조각·불꽃 / 부스터 연출(보호막·충격파·빛줄기, 수치는 `vfx.json`의 `boost`) |
 | `src/rivals.js`, `src/rivalView.js` | 경쟁 차 4대의 빠르기(내 차의 실수 없는 주행 시간 + 단계별 초)·피하기·출발 순번·순위(`data/rivals.json`, three.js 없음) / 그리기. 연속 주행은 `main.js` |
 | `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라, 후처리, 추격 카메라 |
-| `src/cockpitCamera.js`, `src/cockpit.js` | 운전석 1인칭 시점: 카메라 / 실내(계기판·운전대)와 차체 자르기. 눈의 자리는 `carShapes.js`의 `seatOf`, 수치는 `vfx.json`의 `cockpit` |
+| `src/cockpitCamera.js`, `src/cockpit.js` | 운전석 1인칭 시점: 카메라(눈을 차체에 고정, 흔들림 없음) / 실내(계기판·계기 화면·운전대)와 차체 자르기. 눈의 자리는 `carShapes.js`의 `seatOf`, 수치는 `vfx.json`의 `cockpit` |
 | `src/dragSteer.js` | 화면을 누른 채 좌우로 끄는 조향 계산 (감도는 `data/controls.json`). three.js 없음 |
 | `src/input.js`, `src/hud.js`, `src/shared.js` | 입력, 화면 표시, 공용 셰이더·텍스처 |
 | `data/*.json` | 차·도로·화질·조작 감도·연출(`vfx`)·소리(`audio`)·코스(구간, 붕괴, 충돌, 점프, 장애물 간격)·고르는 차(`cars`) 수치 |

@@ -31,20 +31,22 @@
     "screen": { "glow": 1.0, "lines": 1.1, "blur": 0.9, "aberration": 0.007, "flash": 0.35 }
   },
   "cockpit": {
-    "_comment": "운전석 1인칭 시점 (src/cockpitCamera.js, src/cockpit.js). backM·headroomM = 눈의 자리(유리 지붕 꼭대기에서 뒤로·아래로 m), fov = 시야각(도)에 속도·부스터로 더하는 값, pitchDeg = 내려다보는 각도, headYaw = 드리프트 때 고개가 차를 따라 도는 비율(1 = 차와 똑같이), shake = 추격 시점 대비 흔들림, nearM = 이보다 가까운 것은 그리지 않는다, wheelTurnDeg = 끝까지 꺾었을 때 운전대가 도는 각도",
+    "_comment": "운전석 1인칭 시점 (src/cockpitCamera.js, src/cockpit.js). backM·headroomM = 눈의 자리(유리 지붕 꼭대기에서 뒤로·아래로 m), fov = 시야각(도)에 속도·부스터로 더하는 값, pitchDeg = 내려다보는 각도, headYaw = 미끄러질 때 고개가 차를 따라 도는 비율(1 = 차와 똑같이), rollFollow·pitchFollow = 차체가 기울 때 눈이 따라 기우는 비율(1 = 실내가 화면에서 전혀 안 움직인다), joltDeg = 부딪혔을 때 고개가 한 번 끄덕이는 각도(계속 떨리는 흔들림은 없다), wallJolt = 벽을 긁을 때는 그 몇 배, nearM = 이보다 가까운 것은 그리지 않는다, wheelTurnDeg = 끝까지 꺾었을 때 운전대가 도는 각도, screenHz = 계기 화면을 1초에 몇 번 다시 그리나",
     "backM": -0.1,
     "headroomM": 0.1,
     "fov": 66,
-    "fovSpeed": 8,
-    "fovBoost": 7,
-    "kickFov": 4,
-    "pitchDeg": 0,
-    "headYaw": 0.8,
-    "rollDeg": 1.2,
-    "shake": 0.5,
-    "nearM": 0.12,
-    "lookAheadM": 30,
-    "wheelTurnDeg": 80
+    "fovSpeed": 4,
+    "fovBoost": 4,
+    "kickFov": 1.5,
+    "pitchDeg": -4,
+    "headYaw": 1,
+    "rollFollow": 0.75,
+    "pitchFollow": 1,
+    "joltDeg": 0.6,
+    "wallJolt": 0.35,
+    "nearM": 0.1,
+    "wheelTurnDeg": 80,
+    "screenHz": 12
   },
   "cine": {
     "jump": { "delaySec": 0.08, "durationSec": 0.8, "timeScale": 0.35, "spareM": 1, "distanceM": 6.6, "heightM": 0.75, "sideFromM": 3.4, "sideToM": 1.6, "fov": 52 },

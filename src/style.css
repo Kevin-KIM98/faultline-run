@@ -1220,3 +1220,9 @@ body.touring .course-open {
 body.touring .garage {
   background: rgba(14, 11, 8, 0.82);
 }
+
+/* 운전석 시점(PC): 속도·단수·회전수는 차 안의 계기 화면에 나온다. 부스터 막대만 남긴다. 폰은 계기 화면이 작아서 그대로 둔다 */
+@media (pointer: fine) and (min-height: 481px) {
+  body.in-car .hud-speed .rpm,
+  body.in-car .hud-speed .speed-row { visibility: hidden; }
+}
