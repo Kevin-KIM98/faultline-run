@@ -785,8 +785,16 @@ const scenarios = {
         let step = 0;
         let last = null;
         const mapBefore = G.view.map;
+        // 부스터가 켜질 때 시야각이 넓어지는 것은 의도한 연출이다. 그 변화가 끝난 뒤, 부스터가 켜진 채로 잰다
+        let fov = 0;
+        for (let k = 0; k < 60 && Math.abs(G.view.fov - fov) > 0.03; k++) {
+          fov = G.view.fov;
+          G.car.boostPct = 100;
+          await new Promise((r) => requestAnimationFrame(r));
+        }
         const t0 = performance.now();
         while (performance.now() - t0 < 2500) {
+          G.car.boostPct = 100;
           await new Promise((r) => requestAnimationFrame(r));
           const p = G.seatProbe();
           if (last && G.view.inCar) step = Math.max(step, Math.hypot(p[0] - last[0], p[1] - last[1]));
@@ -796,7 +804,7 @@ const scenarios = {
         G.setTimeScale(0);
         return { step, kmh: Math.round(G.car.speedKmh), shown: G.view.cluster.kmh, boosting: G.car.boosting, mapBefore, mapAfter: G.view.map };
       });
-      check(`${label} 운전석: 부스터로 달려도 실내가 화면에서 떨리지 않는다`, steady.step < 3, `한 프레임에 최대 ${steady.step.toFixed(1)}px (고치기 전 17px)`);
+      check(`${label} 운전석: 부스터로 달려도 실내가 화면에서 떨리지 않는다`, steady.boosting && steady.step < 3, `한 프레임에 최대 ${steady.step.toFixed(1)}px (고치기 전 17px)`);
       check(`${label} 운전석: 지도 화면이 달리는 동안 계속 바뀐다`, steady.mapAfter.draws >= steady.mapBefore.draws + 2 && steady.mapAfter.sum !== steady.mapBefore.sum, `2.5초 동안 ${steady.mapAfter.draws - steady.mapBefore.draws}번 다시 그림`);
       check(`${label} 운전석: 계기 화면이 실제 속도를 보여 준다`, Math.abs(steady.shown - steady.kmh) <= 12, `화면 ${steady.shown} / 실제 ${steady.kmh} km/h`);
       await page.evaluate(() => (window.__game.warp(520, 230), window.__game.fastForward(0.5)));

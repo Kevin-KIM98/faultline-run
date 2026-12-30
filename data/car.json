@@ -39,10 +39,10 @@
     "durationSec": 3.0,
     "accelMs2": 14.0,
     "minActivatePct": 30,
-    "driftChargePctPerSec": 10,
-    "nearMissChargePct": 15,
-    "startPct": 0,
-    "passiveChargePctPerSec": 0
+    "driftChargePctPerSec": 20,
+    "nearMissChargePct": 25,
+    "startPct": 50,
+    "passiveChargePctPerSec": 5
   },
   "gearUpperKmh": [55, 100, 145, 190, 235, 275]
 }

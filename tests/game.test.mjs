@@ -109,7 +109,7 @@ test('내구도가 0이 되면 실패', () => {
   assert.equal(g.failReason, 'wrecked');
 });
 
-test('아슬아슬하게 피하면 부스터 +15%', () => {
+test('아슬아슬하게 피하면 부스터가 정해진 만큼 더 찬다', () => {
   const g = newGame(noObstacles);
   g.start();
   g.car.speed = 250 * KMH;
@@ -121,7 +121,8 @@ test('아슬아슬하게 피하면 부스터 +15%', () => {
   const before = g.car.boostPct;
   for (let i = 0; i < 60; i++) g.update(DT, idle);
   assert.equal(g.durability, 100);
-  assert.ok(Math.abs(g.car.boostPct - before - carCfg.boost.nearMissChargePct) < 0.01, `충전 ${g.car.boostPct - before}`);
+  // 그동안(0.5초) 저절로 찬 양은 뺀다
+  assert.ok(Math.abs(g.car.boostPct - before - carCfg.boost.nearMissChargePct - carCfg.boost.passiveChargePctPerSec * 60 * DT) < 0.01, `충전 ${g.car.boostPct - before}`);
 });
 
 test('폭발: 예고 1.2초 뒤 터지고, 그 차선에 그대로 있으면 큰 피해 / 비키면 무사', () => {
