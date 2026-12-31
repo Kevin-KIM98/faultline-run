@@ -100,6 +100,7 @@ export function createEffects({ cfg, vfx, shards, game, track, kick, ruins, audi
           const s = Math.random() < 0.5 ? -1 : 1;
           vfx.spawn({ x: car.x + s * rand(0.8, 1.3), y: 0.3, d: car.distance + rand(-2, 1.5), vx: s * rand(3, 10), vy: rand(2, 7), vd: car.speed * rand(0.75, 1), life: rand(0.4, 0.8), from: 0.6, to: rand(1.8, 3.4), opacity: 0.4, drag: 1.4, rise: -9, color: WATER });
         });
+        shards.scrape({ x: car.x, d: car.distance, speed: car.speed, n: cfg.sparks.landing }); // 바닥이 닿아 튀는 불꽃
         kick(cfg.landing.shake * calm);
       }
     },

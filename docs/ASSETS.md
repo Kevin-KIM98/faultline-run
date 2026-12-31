@@ -10,10 +10,10 @@
 | sign_vertical, sign_shop | 3D | 흔한 업종 이름만 쓴 간판 (실제 상호 아님, 글자는 기기 글꼴로 그림) | 완료 (코드) | - |
 | road_wet | 무늬 | 셰이더 + 코드 생성 노이즈, 횡단보도·맨홀·보수 자국, 조각난 판 무늬 (`src/road.js`) | 완료 (코드) | - |
 | sky_sunset | 배경 | 셰이더 계산식 (`src/shared.js`) | 완료 (코드) | - |
-| spray | 입자 | 점 입자 (`src/spray.js`) | 완료 (코드) | - |
+| spray | 입자 | 점 입자, 내 차와 앞선 경쟁 차 (`src/spray.js`) | 완료 (코드) | - |
 | traffic_car | 3D | 세단·승합차 (`src/trafficModel.js`, 특정 차종을 닮지 않은 일반 형태) | 완료 (코드) | - |
 | debris_small, debris_big | 3D | 깨진 콘크리트 덩어리 + 철근 (`src/props.js`) | 완료 (코드) | - |
-| shards | 입자 | 상자 조각 + 빛나는 불꽃 (`src/shards.js`) | 완료 (코드) | - |
+| shards | 입자 | 상자 조각 + 빛나는 불꽃, 차 바닥 불꽃 (`src/shards.js`) | 완료 (코드) | - |
 | road_crack, road_hole | 무늬 | 깨진 가장자리와 안쪽 벽이 보이는 셰이더 (`src/hazards.js`) | 완료 (코드) | - |
 | blast_warning, blast_fire | 효과 | 붉은 바닥·빛기둥, 불꽃·연기 입자 (`src/vfx.js`) | 완료 (코드) | - |
 | collapse_wall | 효과 | 굴러오는 먼지 구름, 길 위로 기울어지는 건물 (`src/ruins.js`) | 완료 (코드) | - |

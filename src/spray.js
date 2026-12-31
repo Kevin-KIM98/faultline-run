@@ -83,6 +83,9 @@ export function createSpray(scene, capacity, shared, color) {
   return {
     points,
     material: mat,
+    get max() {
+      return max;
+    },
     setMax(n) {
       max = Math.min(capacity, n);
       cursor = 0;
@@ -100,11 +103,12 @@ export function createSpray(scene, capacity, shared, color) {
       age.fill(1);
     },
     // wheels: [{x, z, amount}] (세계 좌표), carSpeed m/s, lateralVel m/s
-    update(dt, wheels, carSpeed, lateralVel) {
+    // share: 전체 입자 가운데 이 차가 쓰는 몫, grow: 알갱이 크기 배수 (몫이 적은 차는 알갱이를 키워야 보인다). 내 차는 다른 차들이 쓰고 남은 몫(1 - 합)을 넘겨받는다
+    update(dt, wheels, carSpeed, lateralVel, share = 1, grow = 1) {
       const avgLife = 0.75;
       const speedRatio = Math.min(1, carSpeed / 80);
       // 속도가 붙을수록 많이. 최대 개수를 넘지 않게 초당 방출량을 정한다
-      const rate = (max / avgLife) * Math.min(1, Math.max(0, speedRatio - 0.08) * 1.25);
+      const rate = (max / avgLife) * share * Math.min(1, Math.max(0, speedRatio - 0.08) * 1.25);
       carry += rate * dt;
       let count = Math.floor(carry);
       carry -= count;
@@ -131,7 +135,7 @@ export function createSpray(scene, capacity, shared, color) {
           spread + lateralVel * 0.6 + (w.push || 0),
           (mist ? 0.8 : 1.6) + Math.random() * (2.2 + speedRatio * 3.0),
           -carSpeed * keep,
-          mist ? 0.4 + Math.random() * 0.3 : 0.1 + Math.random() * 0.14,
+          (mist ? 0.4 + Math.random() * 0.3 : 0.1 + Math.random() * 0.14) * grow,
           avgLife * (0.6 + Math.random() * 0.8),
         );
       }

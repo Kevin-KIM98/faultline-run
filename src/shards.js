@@ -87,6 +87,19 @@ export function createShards({ scene, shared, capacity }) {
         }
       }
     },
+    // 차 바닥이 긁혀 뒤로 튀는 불꽃. o: { x, z(차 가운데), speed(m/s), n }
+    scrape(o) {
+      for (let i = 0; i < o.n; i++) {
+        const [s, idx] = sparks.spawn(limit);
+        s.max = s.life = rand(0.22, 0.5);
+        s.size = rand(0.05, 0.12);
+        s.p.set(o.x + rand(-0.65, 0.65), 0.06, o.z + rand(0.4, 2.1));
+        s.v.set(rand(-3, 3), rand(0.6, 4), -o.speed * rand(0.55, 0.9)); // 차보다 느려 뒤로 처진다
+        s.r.set(0, rand(-0.25, 0.25), 0); // 달리는 방향으로 길게
+        s.w.set(0, 0, 0);
+        sparks.color(idx, white);
+      }
+    },
     shiftZ(dz) {
       each((s) => (s.p.z += dz));
     },

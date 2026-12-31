@@ -610,6 +610,7 @@ const scenarios = {
       await page.evaluate(() => window.__game.settleCamera());
       await frames(page, 2);
       await shot(page, 'pc-18-grid');
+      check('경쟁: 앞서가는 경쟁 차가 물보라를 낸다 (보통·높음 화질)', (await page.evaluate(() => window.__game.wakes)) >= 1, `${await page.evaluate(() => window.__game.wakes)}대`);
       await runUntil(page, 'g.phase !== "running"');
       await page.evaluate(() => window.__game.setTimeScale(1));
       await waitResult(page);

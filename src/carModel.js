@@ -60,6 +60,14 @@ float seam(float d, float w) { float a = max(fwidth(d), 0.0005); return 1.0 - sm
   };
   return material;
 }
+const CARBON_GLSL = /* glsl */ `{
+  vec2 cw = vec2(vCar.x + vCar.y, vCar.z + vCar.y * 0.5) * 26.0;
+  float warp = step(2.0, mod(floor(cw.x) + floor(cw.y), 4.0));
+  float thread = mix(fract(cw.y), fract(cw.x), warp);
+  float near = clamp(1.0 - max(fwidth(cw.x), fwidth(cw.y)) * 1.4, 0.0, 1.0);
+  diffuseColor.rgb *= mix(1.0, (0.55 + 1.1 * thread) * mix(0.8, 1.25, warp), near);
+  roughnessFactor = mix(roughnessFactor, mix(0.3, 0.55, warp), near);
+}`;
 // 몸체에 칠하는 규칙. 흡입구 모양·보닛 구멍·줄무늬는 차마다 다르다
 function paintGlsl(sh, stripe) {
   const { r: R, arch: ARCH } = wheelOf(sh);
@@ -166,7 +174,9 @@ export function createCarModel(cfg) {
   const glass = paintByPosition(new THREE.MeshPhysicalMaterial({ color: 0x05070a, metalness: 0.85, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.9 }), glassGlsl(sh));
   glass.customProgramCacheKey = () => (sh.glass ? `car-glass-${cfg.id}` : 'car-glass');
   paint.customProgramCacheKey = () => `car-paint-${cfg.id}`;
-  const carbon = new THREE.MeshStandardMaterial({ color: 0x0c0c0e, metalness: 0.35, roughness: 0.42 });
+  // 카본: 비스듬한 직조 무늬. 올마다 밝기와 거칠기가 달라 빛을 받으면 결이 보인다 (멀면 고르게)
+  const carbon = paintByPosition(new THREE.MeshStandardMaterial({ color: 0x0c0c0e, metalness: 0.35, roughness: 0.42 }), CARBON_GLSL);
+  carbon.customProgramCacheKey = () => 'car-carbon';
   const well = new THREE.MeshStandardMaterial({ color: 0x030303, metalness: 0, roughness: 1, side: THREE.DoubleSide });
   const tire = new THREE.MeshStandardMaterial({ color: 0x08080a, metalness: 0, roughness: 0.82 });
   const rim = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.rim), metalness: 0.9, roughness: 0.28 });

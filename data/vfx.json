@@ -30,6 +30,8 @@
     "embers": { "perSec": 70, "color": [0.45, 1.5, 3.4] },
     "screen": { "glow": 1.0, "lines": 1.1, "blur": 0.9, "aberration": 0.007, "flash": 0.35 }
   },
+  "rivalSpray": { "_comment": "경쟁 차 물보라. share = 한 대가 쓰는 입자 몫(전체의 비율), maxShare = 경쟁 차 전체가 쓰는 몫의 상한, grow = 알갱이 크기 배수, fromM~withinM = 이만큼 앞에 있는 차만 (옆이나 뒤의 차가 내면 화면 바로 앞에 떠서 시야를 가린다), minPool = 물보라 입자 상한이 이보다 적은 화질(낮음)에서는 내지 않는다", "share": 0.15, "maxShare": 0.4, "grow": 2.2, "fromM": 12, "withinM": 110, "minPool": 900 },
+  "sparks": { "_comment": "차 바닥 불꽃. fromSpeedRatio = 최고 속도의 이 비율부터, everySec = 다음 불꽃까지 [최소, 최대]초, burstSec = 한 번 튀는 시간, perSec = 그동안 초당 개수, landing = 착지 때 개수", "fromSpeedRatio": 0.82, "everySec": [0.6, 1.7], "burstSec": 0.2, "perSec": 130, "landing": 20 },
   "cockpit": {
     "_comment": "운전석 1인칭 시점 (src/cockpitCamera.js, src/cockpit.js). backM·headroomM = 눈의 자리(유리 지붕 꼭대기에서 뒤로·아래로 m), fov = 시야각(도)에 속도·부스터로 더하는 값, pitchDeg = 내려다보는 각도, headYaw = 미끄러질 때 고개가 차를 따라 도는 비율(1 = 차와 똑같이), rollFollow·pitchFollow = 차체가 기울 때 눈이 따라 기우는 비율(1 = 실내가 화면에서 전혀 안 움직인다), joltDeg = 부딪혔을 때 고개가 한 번 끄덕이는 각도(계속 떨리는 흔들림은 없다), wallJolt = 벽을 긁을 때는 그 몇 배, nearM = 이보다 가까운 것은 그리지 않는다, wheelTurnDeg = 끝까지 꺾었을 때 운전대가 도는 각도, screenHz = 계기 화면을 1초에 몇 번 다시 그리나",
     "backM": -0.1,

@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점(실내 실사화·흔들림 수정 포함)·폰 시작 화면 정리·운전석 지도 화면·부스터 빠른 충전·차 10대(다양한 차종)도 승인·배포됨. 실제 기기의 fps 수치는 아직 받지 못했다.
+- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점(실내 실사화·흔들림 수정 포함)·폰 시작 화면 정리·운전석 지도 화면·부스터 빠른 충전·차 10대(다양한 차종)도 승인·배포됨. **그래픽 기법 점검(타이어 자국·카본 결·경쟁 차 물보라·바닥 불꽃, 작업 브랜치)은 승인 대기.** 실제 기기의 fps 수치는 아직 받지 못했다.
 
 ## 실행·확인
 ```bash
@@ -42,9 +42,9 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/vfx.js`, `src/effects.js` | 불꽃·연기·먼지 입자와, 언제 무엇을 내보낼지. 게임 규칙은 읽기만 한다 |
 | `src/ruins.js` | 길가 건물이 언제 얼마나 기울어지는지. three.js 없음 |
 | `src/director.js`, `src/cineCamera.js` | 점프 슬로모션·앞모습 카메라, 도착 카메라. director는 three.js 없음 |
-| `src/shards.js`, `src/boostFx.js` | 부스터로 부술 때 튀는 조각·불꽃 / 부스터 연출(보호막·충격파·빛줄기, 수치는 `vfx.json`의 `boost`) |
+| `src/shards.js`, `src/boostFx.js` | 부스터로 부술 때 튀는 조각·불꽃과 차 바닥 불꽃 / 부스터 연출(보호막·충격파·빛줄기, 수치는 `vfx.json`의 `boost`) |
 | `src/rivals.js`, `src/rivalView.js` | 경쟁 차 4대의 빠르기(내 차의 실수 없는 주행 시간 + 단계별 초)·피하기·출발 순번·순위(`data/rivals.json`, three.js 없음) / 그리기. 연속 주행은 `main.js` |
-| `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라, 후처리, 추격 카메라 |
+| `src/spray.js`, `src/post.js`, `src/chaseCamera.js` | 물보라(내 차 + 앞선 경쟁 차, 상한을 나눠 쓴다), 후처리, 추격 카메라 |
 | `src/cockpitCamera.js`, `src/cockpit.js` | 운전석 1인칭 시점: 카메라(눈을 차체에 고정, 흔들림 없음) / 실내(계기판·계기 화면·운전대)와 차체 자르기. 눈의 자리는 `carShapes.js`의 `seatOf`, 수치는 `vfx.json`의 `cockpit` |
 | `src/dragSteer.js` | 화면을 누른 채 좌우로 끄는 조향 계산 (감도는 `data/controls.json`). three.js 없음 |
 | `src/input.js`, `src/hud.js`, `src/shared.js` | 입력, 화면 표시, 공용 셰이더·텍스처 |
@@ -56,7 +56,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 - 한 번에 기능 하나. 끝나면 실제로 실행해 확인하고 커밋한다.
 - 차·속도·확률·화질 숫자는 코드에 박지 않고 `data/*.json`에 둔다.
 - 기획이 바뀌면 `docs/GAME_DESIGN.md`를 먼저 고치고 코드를 고친다.
-- 에셋이 없으면 코드로 자리표시를 만들고 `docs/ASSETS.md`에 상태를 적는다.
+- 에셋이 없으면 코드로 자리표시를 만들고 `docs/ASSETS.md`에 상태를 적는다. 그래픽을 고칠 때는 `.claude/skills/game-graphics-upgrade`(기법 여섯 가지를 표로 점검 → 빠진 것만)를 따른다.
 - 같은 문제를 2번 고쳐도 안 되면 멈추고 보고한다. 마지막으로 잘 돌던 커밋으로 되돌리고 `docs/progress.md`에 재시작 메모를 남긴다.
 - 단계(M1~M5)가 끝나면 멈추고 승인을 기다린다.
 ## 지킬 것

@@ -121,6 +121,16 @@ void main() {
   float mr = length(mc);
   float lid = step(0.70, texture2D(uRand, (vec2(floor(pc.x) + 20.0, floor(zl / 30.0)) + 0.5) / 64.0).g) * step(ax, uRoadHalf) * smoothstep(0.42, 0.40, mr);
   albedo = mix(albedo, vec3(0.060, 0.056, 0.050) * (0.6 + 0.6 * step(0.5, fract(mr * 9.0))), lid);
+  // 타이어 자국: 차선 안에 두 줄, 20m 칸마다 있거나 없고 살짝 휜다 (300m에 15칸이라 되풀이가 맞는다)
+  vec2 tc = vec2(wp.x / uLaneW, zl / 20.0);
+  vec4 tr = texture2D(uRand, (floor(tc) + vec2(11.0, 7.0) + 0.5) / 64.0);
+  float tt = fract(tc.y);
+  float tx = (fract(tc.x) - 0.5) * uLaneW - (tr.g - 0.5) * 0.6 - (tr.b - 0.5) * tt * tt;
+  float tlen = 0.45 + 0.5 * fract(tr.g * 5.3);
+  float tire = 1.0 - smoothstep(0.11, 0.16 + fwidth(wp.x), abs(abs(tx) - 0.78));
+  tire *= smoothstep(0.0, 0.1, tt) * (1.0 - smoothstep(tlen - 0.3, tlen, tt));
+  tire *= step(0.5, tr.r) * step(ax, uRoadHalf) * (1.0 - cross_) * (0.55 + 0.45 * nDet.g) * TIRE;
+  albedo *= 1.0 - 0.8 * tire;
   albedo *= mix(1.0, 0.5, puddle);
 
   // 차선
@@ -215,7 +225,7 @@ void main() {
   float tw = (abs(hx) - 0.60 + slope.x * 5.0) / 0.17;
   float tail = exp(-tw * tw) * smoothstep(-2.3, -3.0, hz) * exp(min(hz + 3.0, 0.0) / 1.3) * (0.55 + 0.9 * nDet.g);
 
-  float reflW = clamp(F * mix(0.70, 1.0, film), 0.0, 0.92) * (1.0 - 0.85 * crack) * (1.0 - 0.45 * paint);
+  float reflW = clamp(F * mix(0.70, 1.0, film), 0.0, 0.92) * (1.0 - 0.85 * crack) * (1.0 - 0.45 * paint) * (1.0 - 0.85 * tire); // 고무 자국은 물기를 밀어내 덜 비친다
   vec3 col = albedo * light * (1.0 - reflW) + refl * reflW;
   col += vec3(0.90, 0.045, 0.02) * tail * (0.22 + 0.60 * uCar.y) * (0.5 + 0.5 * film);
   col = applyFog(col, V, dist);

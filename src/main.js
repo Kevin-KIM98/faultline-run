@@ -194,14 +194,14 @@ async function boot() {
   const vfx = createVfx({ scene, shared, noiseTex, capacity: Math.max(...Object.values(quality.levels).map((l) => l.smokeMax)) });
   const engine = createEngine(car, audioCfg.engine);
   const audio = createAudio({ cfg: audioCfg, game, engine, tunnelStart: ranges.tunnelStart, muted: store.get(SOUND_KEY) === 'off', course: courseEntry.id, music: (params.get('music') || store.get(MUSIC_KEY)) !== 'off' });
-  const rivalView = createRivalView({ scene, rivals, carCfgs, cfg: rivalsCfg, round: Math.max(0, courseList.courses.findIndex((c) => c.id === courseEntry.id)) });
+  const rivalView = createRivalView({ scene, rivals, carCfgs, cfg: { ...rivalsCfg, spray: vfxCfg.rivalSpray }, round: Math.max(0, courseList.courses.findIndex((c) => c.id === courseEntry.id)) });
   const placeEl = document.getElementById('place');
   let shownPlace = 0;
   const boostFx = createBoostFx({ scene, cfg: vfxCfg.boost, vfx, widthM: baseCar.size.widthM });
   const fx = createEffects({
     cfg: vfxCfg,
     vfx,
-    shards: { burst: (o) => shards.burst({ ...o, z: -(o.d - base) }) },
+    shards: { burst: (o) => shards.burst({ ...o, z: -(o.d - base) }), scrape: (o) => shards.scrape({ ...o, z: -(o.d - base) }) },
     game,
     track,
     kick: (amount) => (chase.kick(amount), seatCam.kick(amount)),
@@ -685,6 +685,11 @@ async function boot() {
 
   // ── 게임 루프
   const wheels = [0, 1, 2, 3].map(() => ({ x: 0, z: 0, amount: 1, push: 0 }));
+  const wakeWheels = [0, 1].map(() => ({ x: 0, z: 0, amount: 1, push: 0 })); // 경쟁 차 한 대의 뒷바퀴
+  const sparkCfg = vfxCfg.sparks;
+  let sparkWait = sparkCfg.everySec[1]; // 다음 바닥 불꽃까지
+  let sparkLeft = 0; // 지금 튀는 불꽃의 남은 시간
+  let sparkCarry = 0;
   const carPos = new THREE.Vector3();
   const aheadPos = new THREE.Vector3();
   let last = performance.now();
@@ -765,6 +770,21 @@ async function boot() {
       placeEl.textContent = place ? `${place}위 / ${rivals.total}대` : '';
     }
     boostFx.update(simDt, car, carZ, time);
+    // 차 바닥 불꽃: 최고 속도에 가까울 때 가끔 짧게
+    if (started && !car.airborne && car.speed >= car.vTop * sparkCfg.fromSpeedRatio) {
+      sparkWait -= simDt;
+      if (sparkWait <= 0) {
+        sparkWait = sparkCfg.everySec[0] + Math.random() * (sparkCfg.everySec[1] - sparkCfg.everySec[0]);
+        sparkLeft = sparkCfg.burstSec;
+      }
+    }
+    if (sparkLeft > 0) {
+      sparkLeft -= simDt;
+      sparkCarry += sparkCfg.perSec * simDt;
+      const n = Math.floor(sparkCarry);
+      sparkCarry -= n;
+      if (n && !car.airborne) shards.scrape({ x: car.x, z: carZ, speed: car.speed, n });
+    }
     document.body.classList.toggle('boosting', car.boosting && started);
     chase.update(dt, car, carZ, time, danger, boostFx.kick);
     const shot = director.shot;
@@ -799,7 +819,19 @@ async function boot() {
       wheels[i].amount = wet * (i < 2 ? 1 : 0.3) * (car.drifting ? 1.6 : 1);
       wheels[i].push = car.drifting ? -Math.sign(car.slip) * 3.5 : 0;
     }
-    spray.update(dt, wheels, car.speed, car.lateralVel);
+    // 가까운 경쟁 차도 물보라를 낸다. 입자 상한은 그대로라 그만큼 내 차 몫이 준다
+    const wakes = spray.max >= vfxCfg.rivalSpray.minPool ? rivalView.wakes : [];
+    const wakeFit = Math.min(1, vfxCfg.rivalSpray.maxShare / (wakes.reduce((s, w) => s + w.amount, 0) * vfxCfg.rivalSpray.share || 1));
+    let wakeShare = 0;
+    for (const w of wakes) {
+      const share = vfxCfg.rivalSpray.share * w.amount * wakeFit;
+      wakeWheels[0].x = w.x - 0.8;
+      wakeWheels[1].x = w.x + 0.8;
+      wakeWheels[0].z = wakeWheels[1].z = w.z + 1.4;
+      spray.update(dt, wakeWheels, w.speed, 0, share, vfxCfg.rivalSpray.grow);
+      wakeShare += share;
+    }
+    spray.update(dt, wheels, car.speed, car.lateralVel, 1 - wakeShare);
     weather.update(started ? vfx.clock : time, car.speed, d);
 
     road.renderReflection(renderer, scene, camera, [spray.points, weather.object, model.shadow, world.followers, boostFx.group, ...rivalView.shadows]);
@@ -911,6 +943,9 @@ async function boot() {
       return [(p.x * 0.5 + 0.5) * innerWidth, (0.5 - p.y * 0.5) * innerHeight, (far.x * 0.5 + 0.5) * innerWidth, (0.5 - far.y * 0.5) * innerHeight];
     },
     setView,
+    get wakes() {
+      return rivalView.wakes.length; // 지금 물보라를 내는 경쟁 차 수
+    },
     // 카메라가 차 뒤에 자리를 잡게 한다 (빨리 돌린 직후 캡처용)
     settleCamera() {
       const carZ = -(car.distance - base);
