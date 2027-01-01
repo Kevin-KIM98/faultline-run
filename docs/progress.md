@@ -1,6 +1,6 @@
 # 진행 기록
 
-## 2027-01-01 — 그래픽 기법 열두 가지 점검 (사용자가 보낸 영상, 배포됨, 승인 대기)
+## 2027-01-01 — 그래픽 기법 열두 가지 점검 (사용자가 보낸 영상, 배포됨, 승인됨 01-01)
 
 - 사용자: 영상 하나와 함께 "영상 분석후 필요시 추가 개선을 해주세요. 게임 스킬도 기능을 추가하여 업데이트 해주세요."
 - 영상(64초, 세로): "실제 레이싱처럼 만들어 줘" 대신 기법 이름 열두 개를 하나씩 켜는 내용 — procedural noise, normal map, texture map, PBR material, HDRI sky, soft shadows, planar reflection, subsurface scattering, particles, volumetric light, motion blur, color grade. 끝에 "모델링 시트"(차·버스의 참고 그림). 영상과 장면은 저장소에 넣지 않았다. 영상 속 차는 실제 브랜드라 모양은 참고하지 않았다.
