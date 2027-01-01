@@ -101,6 +101,14 @@ void main() {
     base = mix(base, uCap, smoothstep(0.32, 0.58, lay)); // 위를 보는 면에 쌓인 눈
   #endif
   vec3 col = base * light;
+  #if defined(TERRAIN) && defined(LOOK_SCATTER)
+    // 표면 아래 산란: 눈·얼음은 빛이 속으로 스며들었다가 나온다. 해를 등진 비탈도 어둡게 죽지 않고 은은하게 밝고,
+    // 해 쪽을 바라보면 속이 비쳐 보인다
+    float sun_ = dot(N, uSunDir);
+    float wrap = clamp((sun_ + SCATTER.a) / (1.0 + SCATTER.a), 0.0, 1.0) - max(sun_, 0.0);
+    float through = pow(max(dot(V, uSunDir), 0.0), 3.0) * (1.0 - max(sun_, 0.0));
+    col += base * uSunColor * SCATTER.rgb * (wrap + SCATTER_THROUGH * through);
+  #endif
   #ifdef ROOTED
     col *= mix(RELIEF.w, 1.0, smoothstep(0.0, ROOTED, vRoot)); // 땅에 닿는 밑동은 어둡다
   #endif

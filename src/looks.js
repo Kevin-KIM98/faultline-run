@@ -18,7 +18,7 @@ export function setLook(name) {
   const m = ss(0, 0.42, Math.sqrt(0.035));
   const fog = k.fog || k.horizon.map((h, i) => h + (k.mid[i] - h) * m);
   THREE.ShaderChunk.faultline_sky = /* glsl */ `
-${[k.wild && 'LOOK_WILD', k.neon && 'LOOK_NEON', k.drift && 'LOOK_DRIFT', `HILLS_${k.hills.shape}`, ...k.sky.map((x) => `SKY_${x}`)].filter(Boolean).map((x) => `#define ${x}`).join('\n')}
+${[k.wild && 'LOOK_WILD', k.neon && 'LOOK_NEON', k.drift && 'LOOK_DRIFT', k.scatter && 'LOOK_SCATTER', `HILLS_${k.hills.shape}`, ...k.sky.map((x) => `SKY_${x}`)].filter(Boolean).map((x) => `#define ${x}`).join('\n')}
 const vec3 SLOPE_COLOR = ${v3(k.slope)};
 const vec3 CITY_LOW = ${v3(k.city.low)};
 const vec3 CITY_HIGH = ${v3(k.city.high)};
@@ -30,6 +30,8 @@ const float LIT_FROM = ${k.city.lit.toFixed(3)};
 const vec2 SIGN_LIGHT = vec2(${k.city.sign.map((x) => x.toFixed(3)).join(', ')});
 const float WET = ${k.wet.toFixed(3)};
 const float TIRE = ${k.tireMarks.toFixed(3)};
+const vec4 SCATTER = vec4(${[...(k.scatter?.tint || [0, 0, 0]), k.scatter?.wrap || 0].map((x) => x.toFixed(3)).join(', ')});
+const float SCATTER_THROUGH = ${(k.scatter?.through || 0).toFixed(3)};
 const vec2 SHADE = vec2(${k.shade.map((x) => x.toFixed(3)).join(', ')});
 const vec4 RELIEF = vec4(${[k.relief.bump, k.relief.rim, k.relief.leaf, k.relief.contact].map((x) => x.toFixed(3)).join(', ')});
 const vec4 DRIFT = vec4(${[...(k.drift?.color || [0, 0, 0]), k.drift?.amount || 0].map((x) => x.toFixed(4)).join(', ')});

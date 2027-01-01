@@ -22,6 +22,7 @@ export const DEFAULTS = {
   shade: [0.9, 0.78], // 길가 나무·가로등의 그림자가 줄이는 몫 [햇빛·하늘빛, 노면에 비치는 하늘]. 해가 없는 밤 코스는 0
   relief: { bump: 0.7, rim: 0.3, leaf: 0.32, contact: 0.6 }, // 풍경 입체감: 바위 굴곡의 깊이, 테두리 빛, 잎을 비치는 빛, 밑동의 밝기(1 = 그늘 없음)
   drift: null, // 길 가장자리에 쌓인 것 { color, amount }
+  scatter: null, // 눈·얼음 비탈 속으로 스며드는 빛 { tint(색), wrap(그늘 쪽으로 돌아 들어가는 정도), through(해 쪽을 볼 때 비쳐 보이는 정도) }
   splash: [0.95, 0.8, 0.66],
   smoke: [0.1, 0.085, 0.08],
   powder: null, // 폭발을 불꽃 대신 이 색의 가루로
@@ -164,6 +165,7 @@ export const LOOKS = {
   },
   // 설산: 흐린 흰빛
   snow: {
+    scatter: { tint: [0.62, 0.80, 1.0], wrap: 0.75, through: 0.7 },
     beams: [0, 0.12],
     relief: { bump: 0.4 }, // 눈밭은 매끈하게
     tireMarks: 0.3, // 눈에 덮여 옅다
@@ -278,6 +280,7 @@ export const LOOKS = {
   },
   // 빙하: 밤하늘의 오로라
   glacier: {
+    scatter: { tint: [0.45, 0.85, 1.0], wrap: 0.8, through: 0.9 },
     beams: [0, 0.24],
     shade: [0, 0], // 밤
     relief: { bump: 0.4 }, // 눈밭은 매끈하게
