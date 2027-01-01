@@ -177,7 +177,7 @@ void main() {
 `;
 
 // ranges: { gap: [끊긴 도로 시작, 끝], cityEnd: 건물이 끝나는 거리, tunnelStart }
-export function createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look, wildsCfg }) {
+export function createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look, wildsCfg, beams }) {
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
 
   // ── 하늘
@@ -238,13 +238,14 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   scene.add(new THREE.HemisphereLight(...look.carSky));
 
   if (look.wild) {
-    const scenery = createWilds({ scene, track, shared, course, look, cfg: wildsCfg });
+    const scenery = createWilds({ scene, track, shared, course, look, cfg: wildsCfg, beams });
     return {
       sky,
       followers: new THREE.Group(), // 반사에서 숨길 땅이 따로 없다
       front: scenery.front,
       casters: scenery.casters,
       shadeFrom: scenery.shadeFrom,
+      setBeams: scenery.setBeams,
       updateLeans: scenery.updateLeans,
       follow(carZ, distance, lookBack) {
         scenery.update(distance, lookBack || carZ > -45, carZ);
@@ -281,7 +282,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
   followers.traverse((o) => ((o.frustumCulled = false), (o.renderOrder = 5))); // 땅은 도로·건물 다음에
 
   const buildings = createBuildings({ scene, track, shared, noiseTex, randTex, ranges });
-  const street = createStreet({ scene, track, shared, ranges, crackedM, globe: look.globe });
+  const street = createStreet({ scene, track, shared, ranges, crackedM, globe: look.globe, beams });
 
   return {
     sky,
@@ -289,6 +290,7 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
     front: buildings.front,
     casters: street.casters,
     shadeFrom: [ranges.cityEnd - 20, 1e9, 1e9], // 도심을 벗어나면 가로수가 없다 (빈 그림)
+    setBeams: street.setBeams,
     updateLeans: buildings.updateLeans,
     // 차를 따라다니는 것들 위치 갱신 (distance: 코스 거리)
     // lookBack: 카메라가 뒤를 볼 수 있는 장면(연출, 차 고르기)인지

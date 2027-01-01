@@ -7,6 +7,7 @@ import { mergeGeometries } from './mergeGeo.js';
 import { chunk, pineGeometry, deadTreeGeometry, broadTree, bushGeometry, fernGeometry, cactusGeometry, hoodooGeometry, shardCluster, palmGeometry, archGeometry } from './props.js';
 import { CHUNKS, drawnCount } from './buildings.js';
 import { profileOf } from './shade.js';
+import { lampBeamGeometry, lampBeamMaterial } from './beams.js';
 
 const FAR = 1e9;
 const COLS = [0, 1.9, 2.6, 3.4, 4.3, 5.6, 7.5, 10, 13.5, 18, 25, 35, 48, 68, 100, 145, 205, 260, 330];
@@ -116,7 +117,7 @@ const SHAPES = {
 const GRAIN = { wood: { rim: true, rooted: 1.4 }, leaf: { grain: 3, grainAmount: 0.8, leaf: true, rim: true, rooted: 2.2 }, stone: { grain: 12, grainAmount: 0.7, rim: true, rooted: 1.6 } };
 
 // cfg: data/scenery.json, look: 분위기 (looks.js)
-export function createWilds({ scene, track, shared, course, look, cfg }) {
+export function createWilds({ scene, track, shared, course, look, cfg, beams }) {
   const theme = cfg.themes[course.cfg.id];
   if (!theme) throw new Error(`scenery.json에 ${course.cfg.id} 풍경이 없음`);
   const L = track.loopLengthM;
@@ -127,6 +128,8 @@ export function createWilds({ scene, track, shared, course, look, cfg }) {
   const zones = theme.zones.map((z, i) => ({ ...z, sides: [cfg.profiles[z.left], cfg.profiles[z.right]], range: [starts[i], starts[i + 1]] }));
   const rnd = mulberry32(course.cfg.seed + 3);
   const all = [];
+  let lampBeams = null;
+  let beamsOn = true;
   const dummy = new THREE.Object3D();
   const tint = new THREE.Color();
   const put = (mesh, [from, to]) => {
@@ -253,6 +256,12 @@ export function createWilds({ scene, track, shared, course, look, cfg }) {
     const spots = marks.map((m) => ({ ...m, x: Math.sign(m.x) * (roadHalf + 0.9) }));
     instanced(mergeGeometries([new THREE.CylinderGeometry(0.05, 0.08, H, 6, 1, true).translate(0, H / 2, 0), new THREE.BoxGeometry(0.5, 0.06, 0.5).translate(0, H + 0.02, 0)]), propMaterial(shared, 0x2a2422, 0.2, { show: open, hide: railHide }), spots, open);
     instanced(new THREE.CylinderGeometry(0.19, 0.15, 0.46, 8).translate(0, H - 0.26, 0), emitMaterial(shared, new THREE.Color(...look.globe), { show: open, hide: railHide }), spots, open);
+    // 등 아래로 퍼지는 빛기둥 (화질 낮음에서는 끈다)
+    if (beams.strength > 0) {
+      instanced(lampBeamGeometry(H - 0.3, beams.cfg), lampBeamMaterial(shared, look.globe, beams.strength, beams.cfg, { show: open, hide: railHide }), spots, open);
+      lampBeams = all[all.length - 1].m;
+      lampBeams.renderOrder = 6;
+    }
   }
 
   // ── 끊긴 다리: 양쪽 끝에 남은 탑과 늘어진 줄
@@ -305,9 +314,12 @@ export function createWilds({ scene, track, shared, course, look, cfg }) {
     shadeFrom: starts.slice(1, 4),
     updateLeans() {},
     // distance: 코스 거리, behind: 지난 구간도 그릴지
+    setBeams(on) {
+      beamsOn = on;
+    },
     update(distance, behind, carZ) {
       for (const { m, from, to } of all) {
-        m.visible = distance > from - 900 && distance < to + (behind ? 300 : 30);
+        m.visible = distance > from - 900 && distance < to + (behind ? 300 : 30) && (m !== lampBeams || beamsOn);
         m.count = drawnCount(m, behind);
       }
       if (sea) sea.m.visible = distance > sea.from - 900 && distance < sea.to + 30;

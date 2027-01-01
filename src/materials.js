@@ -146,10 +146,20 @@ varying vec3 vPos;
 varying vec3 vCol;
 varying float vZ;
 varying vec2 vUv2;
+#ifdef BEAM
+varying vec3 vN;
+#endif
 ${BEND_GLSL}
 void main() {
   vUv2 = uv;
   vCol = uColor;
+  #ifdef BEAM
+    #ifdef USE_INSTANCING
+      vN = mat3(modelMatrix) * mat3(instanceMatrix) * normal;
+    #else
+      vN = mat3(modelMatrix) * normal;
+    #endif
+  #endif
   #ifdef USE_INSTANCING
     vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
     #ifdef USE_INSTANCING_COLOR
@@ -169,6 +179,9 @@ varying vec3 vPos;
 varying vec3 vCol;
 varying float vZ;
 varying vec2 vUv2;
+#ifdef BEAM
+varying vec3 vN;
+#endif
 uniform sampler2D uMap;
 ${SKY_GLSL}
 ${FOG_GLSL}
@@ -180,6 +193,10 @@ void main() {
   vec3 tint = vCol;
   #ifdef HAS_MAP
     tint *= texture2D(uMap, vUv2).rgb;
+  #endif
+  #ifdef BEAM
+    // 빛줄기: 스치듯 보이는 가장자리와, 빛에서 먼 끝으로 갈수록 옅다 (uv.y 1 = 빛이 나오는 곳)
+    tint *= pow(abs(dot(normalize(vN), toP / dist)), BEAM) * vUv2.y * vUv2.y;
   #endif
   #ifdef ADDITIVE
     float f = exp(-pow(dist * uFogDensity, 2.0));
@@ -228,13 +245,13 @@ export function propMaterial(shared, color, gloss = 0, options = {}) {
   });
 }
 
-// color: THREE.Color (1보다 큰 값 = 빛 번짐 대상). options: { additive, opacity, side, show, hide, offset }
+// color: THREE.Color (1보다 큰 값 = 빛 번짐 대상). options: { additive, opacity, side, show, hide, offset, beam(빛줄기: 가장자리가 옅어지는 정도) }
 export function emitMaterial(shared, color, options = {}) {
   const additive = !!options.additive;
   return new THREE.ShaderMaterial({
     vertexShader: EMIT_VERT,
     fragmentShader: EMIT_FRAG,
-    defines: { ...(additive ? { ADDITIVE: 1 } : {}), ...(options.map ? { HAS_MAP: 1 } : {}) },
+    defines: { ...(additive ? { ADDITIVE: 1 } : {}), ...(options.map ? { HAS_MAP: 1 } : {}), ...(options.beam ? { BEAM: options.beam.toFixed(2) } : {}) },
     side: options.side ?? THREE.FrontSide,
     transparent: additive || options.opacity !== undefined,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,

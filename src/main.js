@@ -12,6 +12,7 @@ import { createWeather } from './weather.js';
 import { createWorld } from './world.js';
 import { createRoad } from './road.js';
 import { drawShade, SHADE_ZONES } from './shade.js';
+import { createHeadBeams } from './beams.js';
 import { createCourseView } from './courseView.js';
 import { createSpray } from './spray.js';
 import { createShards } from './shards.js';
@@ -150,7 +151,7 @@ async function boot() {
   shared.uNoise = { value: noiseTex };
   const post = createPost(renderer, scene, camera);
   const crackedM = [courseCfg.sections[look.wild ? 2 : 1].startM, course.jump.lip];
-  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look, wildsCfg: scenery });
+  const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look, wildsCfg: scenery, beams: { cfg: vfxCfg.beams.lamp, strength: look.beams[0] } });
   const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM, slabTex: makeSlabTexture(renderer), lampColor: look.lamps });
   scene.add(road.mesh, road.sideMesh);
   const shadeCanvas = document.createElement('canvas');
@@ -188,6 +189,10 @@ async function boot() {
       models.get(i).body.add(cockpit.group);
       Object.assign(models.get(i), { seat, cockpit });
       Object.assign(models.get(i).flameSize, vfxCfg.boost.flame);
+      // 전조등 빛줄기 (내 차만)
+      const headBeams = createHeadBeams({ shared, cfg: vfxCfg.beams.head, strength: look.beams[1], box: new THREE.Box3().setFromObject(models.get(i).body) });
+      models.get(i).root.add(headBeams);
+      models.get(i).headBeams = headBeams;
       scene.add(models.get(i).root);
     }
     model = models.get(i);
@@ -254,6 +259,7 @@ async function boot() {
     auto.reset(q.auto);
     post.build(q, innerWidth, innerHeight, pixelRatio());
     road.setRealtime(q.reflection === 'realtime');
+    world.setBeams(!!q.beams);
     spray.setMax(q.sprayMax);
     shards.setQuality(q);
     vfx.setMax(q.smokeMax);
@@ -809,6 +815,7 @@ async function boot() {
     else if (!started) cine.garage(0.62 + Math.sin(time * 0.22) * 0.95, car, carZ, (garagePanel.offsetWidth + 18) / innerWidth);
     else if (inCar) seatCam.update(dt, car, model.body, model.seat, boostFx.kick);
     model.cockpit.update(dt, car, inCar, engine.ratio);
+    model.headBeams.visible = !!q.beams && started && !inCar; // 차 안에서 보면 길 가운데를 뿌옇게 가린다
     model.top.visible = !inCar; // 지붕 위 부품(지붕 판·짐받이·보조등)은 차 안에서 눈앞을 가린다
     if (inCar !== document.body.classList.contains('in-car')) document.body.classList.toggle('in-car', inCar); // 속도·회전수는 차 안 계기 화면이 보여 준다
     const near = inCar ? vfxCfg.cockpit.nearM : NEAR_M;

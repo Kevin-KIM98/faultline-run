@@ -6,8 +6,9 @@ import { mergeGeometries } from './mergeGeo.js';
 import { chunk, signTexture, treeGeometry } from './props.js';
 import { CHUNKS, drawnCount } from './buildings.js';
 import { profileOf } from './shade.js';
+import { lampBeamGeometry, lampBeamMaterial } from './beams.js';
 
-export function createStreet({ scene, track, shared, ranges, crackedM, globe: globeColor }) {
+export function createStreet({ scene, track, shared, ranges, crackedM, globe: globeColor, beams }) {
   const L = track.loopLengthM;
   const roadHalf = (track.lanes * track.laneWidthM) / 2;
   const dummy = new THREE.Object3D();
@@ -29,6 +30,7 @@ export function createStreet({ scene, track, shared, ranges, crackedM, globe: gl
     m.frustumCulled = false;
     scene.add(m);
     all.push({ m, from, to });
+    return m;
   };
   const city = { show: [-1e9, ranges.cityEnd - 20], hide: [ranges.gap[0] - 6, ranges.gap[1] + 6] };
 
@@ -53,6 +55,10 @@ export function createStreet({ scene, track, shared, ranges, crackedM, globe: gl
   instanced(pole, propMaterial(shared, 0x23241f, 0.3, lampRange), lampSpots, [-1e9, ranges.tunnelStart]);
   const globe = mergeGeometries([-0.5, 0.5].map((x) => new THREE.SphereGeometry(0.21, 8, 5).translate(x, H - 0.1, 0)));
   instanced(globe, emitMaterial(shared, new THREE.Color(...globeColor), lampRange), lampSpots, [-1e9, ranges.tunnelStart]);
+  // 등 아래로 퍼지는 빛기둥 (화질 낮음에서는 끈다)
+  let beamsOn = true;
+  const lampBeams = beams.strength > 0 ? instanced(lampBeamGeometry(H - 0.1, beams.cfg), lampBeamMaterial(shared, globeColor, beams.strength, beams.cfg, lampRange), lampSpots, [-1e9, ranges.tunnelStart]) : null;
+  if (lampBeams) lampBeams.renderOrder = 6;
 
   // ── 사거리: 신호등 기둥과 길 이름판
   const signalGeo = [];
@@ -119,9 +125,12 @@ export function createStreet({ scene, track, shared, ranges, crackedM, globe: gl
     lampX,
     casters,
     // 보일 수 있는 거리 범위 밖이면 통째로 끈다 (앞으로 900m, 뒤로 300m까지 보인다)
+    setBeams(on) {
+      beamsOn = on;
+    },
     update(distance, behind) {
       for (const { m, from, to } of all) {
-        m.visible = distance > from - 900 && distance < to + (behind ? 300 : 30);
+        m.visible = distance > from - 900 && distance < to + (behind ? 300 : 30) && (m !== lampBeams || beamsOn);
         m.count = drawnCount(m, behind);
       }
     },
