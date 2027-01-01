@@ -133,6 +133,76 @@
         "body": { "damageMult": 1.0 },
         "sound": { "pitch": 1.22 }
       }
+    },
+    {
+      "id": "magma",
+      "name": "용암",
+      "english": "MAGMA",
+      "desc": "지붕 없는 미드십 스파이더. 빠르고 날렵하지만 충격에 약하다.",
+      "tune": {
+        "look": { "paint": "#ff4a12", "rim": "#1d1e21", "caliper": "#f2c21a", "interior": "#1b1b1e" },
+        "speed": { "zeroToHundredSec": 2.75, "topSpeedKmh": 298 },
+        "steering": { "maxLateralSpeedHighMs": 12.4, "grip": 9, "bodyRollDeg": 2.4 },
+        "boost": { "topSpeedKmh": 326 },
+        "body": { "damageMult": 1.08 },
+        "sound": { "pitch": 1.16 }
+      }
+    },
+    {
+      "id": "obsidian",
+      "name": "흑요",
+      "english": "OBSIDIAN",
+      "desc": "앞 유리도 없는 1인승 스피드스터. 가볍게 치고 나가고 잘 꺾이지만 최고 속도가 낮다.",
+      "tune": {
+        "look": { "paint": "#101114", "rim": "#b9bcc2", "caliper": "#8a3df0", "interior": "#5a2a8f" },
+        "speed": { "zeroToHundredSec": 2.5, "topSpeedKmh": 284 },
+        "steering": { "maxLateralSpeedHighMs": 13.9, "grip": 10, "bodyRollDeg": 2.0 },
+        "boost": { "topSpeedKmh": 318, "durationSec": 2.9 },
+        "body": { "damageMult": 1.0 },
+        "sound": { "pitch": 1.2 }
+      }
+    },
+    {
+      "id": "crater",
+      "name": "분화구",
+      "english": "CRATER",
+      "desc": "네 명이 타는 머슬 컨버터블. 힘이 좋고 부스터가 세지만 커브에서 무겁다.",
+      "tune": {
+        "look": { "paint": "#1b3fa8", "stripe": "#f1efe8", "rim": "#c7ccd4", "caliper": "#1c1d20", "interior": "#e9e4d8" },
+        "speed": { "zeroToHundredSec": 2.78, "topSpeedKmh": 290 },
+        "steering": { "maxLateralSpeedHighMs": 11.8, "grip": 9, "bodyRollDeg": 4.6 },
+        "boost": { "topSpeedKmh": 330, "durationSec": 3.1 },
+        "body": { "damageMult": 0.85 },
+        "sound": { "pitch": 0.8 }
+      }
+    },
+    {
+      "id": "dune",
+      "name": "사구",
+      "english": "DUNE",
+      "desc": "파이프 뼈대를 두른 사막 버기. 잘 꺾이고 잘 버티지만 가장 느리다.",
+      "tune": {
+        "look": { "paint": "#e0a32e", "rim": "#2a2b2e", "caliper": "#1c1d20", "interior": "#2a2420" },
+        "speed": { "zeroToHundredSec": 2.9, "topSpeedKmh": 272 },
+        "steering": { "maxLateralSpeedHighMs": 13.4, "grip": 9.4, "bodyRollDeg": 5.0 },
+        "boost": { "topSpeedKmh": 312, "durationSec": 3.3, "driftChargePctPerSec": 26 },
+        "body": { "damageMult": 0.7 },
+        "sound": { "pitch": 0.94 }
+      }
+    },
+    {
+      "id": "basalt",
+      "name": "현무",
+      "english": "BASALT",
+      "desc": "배 꼬리를 단 그랜드 투어러 컨버터블. 길게 뻗는 속도와 든든한 차체, 느긋한 출발.",
+      "tune": {
+        "look": { "paint": "#0f4d3a", "rim": "#d9dce0", "caliper": "#c9a227", "interior": "#a8693a" },
+        "speed": { "zeroToHundredSec": 2.95, "topSpeedKmh": 294 },
+        "steering": { "maxLateralSpeedHighMs": 12.0, "grip": 9, "bodyRollDeg": 4.0 },
+        "boost": { "topSpeedKmh": 322, "durationSec": 3.2 },
+        "body": { "damageMult": 0.8 },
+        "sound": { "pitch": 0.9 }
+      }
     }
   ]
 }

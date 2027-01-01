@@ -169,7 +169,7 @@ async function boot() {
       // 운전석 실내 (운전석 시점일 때만 보인다)
       const shape = CAR_SHAPES[carCfgs[i].id] || CAR_SHAPES.fault;
       const seat = seatOf(shape, vfxCfg.cockpit);
-      const cockpit = createCockpit({ shape, seat, cfg: vfxCfg.cockpit, paint: models.get(i).paint, body: models.get(i).body, drawMap: (ctx, w, h, accent) => drawNavMap(ctx, w, h, { game, track, rivals }, accent) });
+      const cockpit = createCockpit({ shape, seat, cfg: vfxCfg.cockpit, paint: models.get(i).paint, body: models.get(i).body, leather: carCfgs[i].look.interior, drawMap: (ctx, w, h, accent) => drawNavMap(ctx, w, h, { game, track, rivals }, accent) });
       models.get(i).body.add(cockpit.group);
       Object.assign(models.get(i), { seat, cockpit });
       Object.assign(models.get(i).flameSize, vfxCfg.boost.flame);

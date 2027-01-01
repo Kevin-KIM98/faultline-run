@@ -306,7 +306,8 @@ function drawSide(ctx, kind, accent) {
 // shape: carShapes의 모양, seat: 눈의 자리 { y, z }, cfg: vfx.json의 cockpit
 // drawMap(ctx, w, h, 강조색): 왼쪽 화면에 실제 앞길 지도를 그리는 함수 (없으면 고정된 그림)
 // paint: 차체 재질, body: 차체 묶음 → 운전석 시점일 때 계기판 뒤쪽 차체를 잘라 내고 그 자리에 실내를 보인다
-export function createCockpit({ shape, seat, cfg, paint, body, drawMap }) {
+// leather: 실내 가죽 색을 정해 둔 차(오픈카)는 그 색을 어둡게 눌러 쓴다 (밖에서 보이는 좌석과 같은 색)
+export function createCockpit({ shape, seat, cfg, paint, body, drawMap, leather }) {
   const T = textures();
   const group = new THREE.Group();
   group.visible = false;
@@ -321,8 +322,8 @@ export function createCockpit({ shape, seat, cfg, paint, body, drawMap }) {
   const leatherOf = (color, rx, ry, rough = 0.62) =>
     new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, normalMap: tex(T.leather, rx, ry), normalScale: new THREE.Vector2(0.9, 0.9), vertexColors: true, side: THREE.DoubleSide, envMapIntensity: 0.9 });
   // 색 가죽(계기판 앞면·문턱): 차 색을 어둡고 차분하게. 색이 옅은 차(흰색)는 갈색 가죽
-  const hsl = paint.color.getHSL({});
-  const hide = hsl.s < 0.25 ? new THREE.Color().setHSL(0.065, 0.6, 0.2) : new THREE.Color().setHSL(hsl.h, Math.min(0.62, hsl.s), 0.2);
+  const hsl = (leather ? new THREE.Color(leather) : paint.color).getHSL({});
+  const hide = leather ? new THREE.Color().setHSL(hsl.h, Math.min(0.62, hsl.s), Math.min(0.3, hsl.l)) : hsl.s < 0.25 ? new THREE.Color().setHSL(0.065, 0.6, 0.2) : new THREE.Color().setHSL(hsl.h, Math.min(0.62, hsl.s), 0.2);
   const hideMat = leatherOf(hide, 9, 9, 0.5);
   const sillMat = new THREE.MeshStandardMaterial({ color: hide, roughness: 0.55, normalMap: tex(T.leather, 2, 14), normalScale: new THREE.Vector2(0.9, 0.9), envMapIntensity: 0.8 });
   const dashMat = leatherOf(0x3b3b43, 9, 9, 0.56);

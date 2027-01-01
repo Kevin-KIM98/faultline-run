@@ -5,7 +5,7 @@
 
 - 상세 기획: `docs/GAME_DESIGN.md` (승인됨. 수치·규칙의 기준)
 - 진행 기록: `docs/progress.md` · 에셋 목록: `docs/ASSETS.md`
-- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점(실내 실사화·흔들림 수정 포함)·폰 시작 화면 정리·운전석 지도 화면·부스터 빠른 충전·차 10대(다양한 차종)·그래픽 기법 점검(타이어 자국·카본 결·경쟁 차 물보라·바닥 불꽃)도 승인·배포됨. 실제 기기의 fps 수치는 아직 받지 못했다.
+- 현재 단계: M1~M5와 코스 1~12는 승인·배포됨. 부스터 연출·경쟁 차량(5대 순위, 빠르기 3단계)·연속 주행·코스 전환 소리 수정도 승인·배포됨. 배경 음악(임시 12곡)·풍경 입체감·운전석 1인칭 시점(실내 실사화·흔들림 수정 포함)·폰 시작 화면 정리·운전석 지도 화면·부스터 빠른 충전·차 10대(다양한 차종)·그래픽 기법 점검(타이어 자국·카본 결·경쟁 차 물보라·바닥 불꽃)도 승인·배포됨. **오픈카 5대(차 15대)는 작업 브랜치에 있고 배포·승인 대기.** 실제 기기의 fps 수치는 아직 받지 못했다.
 
 ## 실행·확인
 ```bash
@@ -31,7 +31,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 | `src/wilds.js`, `src/weather.js`, `src/coursePicker.js` | 자연 코스 풍경(지형·나무·바위·다리, 배치는 `data/scenery.json`) / 비·눈·꽃잎·먼지 / 코스 고르기 창 |
 | `src/courseView.js`, `src/materials.js` | 장애물·점프대·해안·터널·붕괴 벽 그리기, 공용 재질 |
 | `src/carPhysics.js` | 가속·조향·드리프트·부스터 계산. three.js 없음 |
-| `src/cars.js`, `src/carShapes.js` | 고를 수 있는 차 10대(스포츠카·머슬·해치백·SUV·픽업·로드스터·경주차): 수치 합치기(`car.json` + `cars.json`)와 모양 치수·차종별 부품 선택 |
+| `src/cars.js`, `src/carShapes.js` | 고를 수 있는 차 15대(스포츠카·머슬·해치백·SUV·픽업·로드스터·경주차·오픈카 5): 수치 합치기(`car.json` + `cars.json`)와 모양 치수·차종별 부품 선택 |
 | `src/carModel.js`, `src/carBody.js`, `src/trafficModel.js` | 주인공 차와 교통 차량 (단면을 이어 만든 곡면, 독자 디자인) |
 | `src/audio.js`, `src/synth.js`, `src/engine.js` | 소리 재생, 파형 합성, 엔진 회전수. synth·engine은 브라우저 없음 |
 | `src/musicScore.js`, `src/music.js` | 배경 음악(임시, 코드 합성): 악보 계산(브라우저 없음) / 연주. 곡 설정은 `audio.json`의 `music` |
@@ -74,7 +74,7 @@ node tools/capture.mjs <폴더> --only=pcRun,failures   # 장면 골라 돌리�
 - 장애물 배치는 씨앗 고정(`data/course.json`의 seed). 배치·간격·피해량을 바꾸면 `tests/difficulty.test.mjs`(사람처럼 늦고 서툰 가상 운전자의 완주율)와, 차 전부를 보는 `tests/cars.test.mjs`로 확인한다. 추가 코스는 `tests/courseChecks.mjs`가 본다(네 파일로 나눠 실행). 풍경을 바꾸면 `node tools/thumbs.mjs <id>`로 카드 사진을 다시 찍는다. 반응이 0초인 자동 운전 완주는 난이도의 근거가 못 된다.
 - 연출은 게임 안의 시간(`vfx.clock`)으로 흐른다. 슬로모션은 화면 진행만 늦추므로 기록 시간에 영향이 없다. 연기는 길 가운데를 가리지 않게 옆이나 위로 보낸다.
 - 물보라(`sprayMax`)와 연기(`smokeMax`)를 합쳐 기획서 입자 상한(높음 4,000 / 낮음 600)을 넘지 않는다.
-- 차체의 바퀴집·검은 하부·이음새는 `carModel.js`의 `paintGlsl`이 위치를 보고 칠한다. 차를 더하면 `carShapes.js`에 모양, `cars.json`에 수치를 넣고 `tests/cars.test.mjs`와 `capture`의 `carTypes`로 본다.
+- 차체의 바퀴집·검은 하부·이음새는 `carModel.js`의 `paintGlsl`이 위치를 보고 칠한다. 오픈카(모양 표의 `open`)는 차체를 파내고 실내·운전자를 `model.top`에 넣어 운전석 시점에서 숨긴다. 차를 더하면 `carShapes.js`에 모양, `cars.json`에 수치를 넣고 `tests/cars.test.mjs`와 `capture`의 `carTypes`로 본다.
 - 터널 울림 파형은 기기의 `sampleRate`로 만들어야 한다. 다르면 소리 전체가 나지 않는다.
 - 폰 셰이더 정밀도 문제를 피하려고 무작위 값은 `sin` 해시 대신 텍스처에서 읽는다 (후처리 제외).
 - 캡처 환경은 GPU가 없어 fps가 낮게 나온다. 실제 성능은 실기기에서만 판단한다.

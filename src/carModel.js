@@ -13,11 +13,37 @@ const wheelOf = (sh) => ({ r: 0.36, arch: 0.425, w: 0.29, rim: 0.7, ...sh.wheel 
 const f3 = (v) => Number(v).toFixed(3);
 
 // bedFrom: 이 z부터 뒤는 짐칸 (바닥이 평평하고 옆벽이 선다)
-function bodySection(table, bedFrom = Infinity) {
+// 윗면에서 옆으로 r(반폭에 대한 비)만큼 나간 곳의 높이 (열린 실내의 테두리 높이를 정할 때 쓴다)
+function deckAt(yc, yf, r) {
+  const mid = yc + (yf - yc) * 0.42;
+  if (r <= 0.3) return yc + 0.004;
+  return r <= 0.56 ? yc + 0.004 + ((mid - yc - 0.004) * (r - 0.3)) / 0.26 : mid + ((yf - mid) * Math.min(1, (r - 0.56) / 0.24));
+}
+const ease = (a, b, v) => ((t) => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, (v - a) / (b - a))));
+// tub(오픈카): { from, to, floor, w } 그 구간의 윗면을 바닥 높이까지 파낸다. w = 실내 바닥 반폭(차체 반폭에 대한 비)
+function bodySection(table, bedFrom = Infinity, tub = null) {
   const f = [1, 2, 3, 4, 5, 6].map((k) => ((c) => (z) => c(z, k))(curve(table)));
   return (z) => {
     const [hw, yc, yf, ys, yb, tuck] = f.map((g) => g(z));
     const bed = z > bedFrom;
+    if (tub) {
+      const k = ease(tub.from, tub.from + 0.1, z) * (1 - ease(tub.to - 0.1, tub.to, z));
+      const mix = (a, b) => a + (b - a) * k;
+      const rim = deckAt(yc, yf, tub.w + 0.09);
+      return [
+        [0, mix(yc, tub.floor)],
+        [hw * mix(0.3, tub.w), mix(yc + 0.004, tub.floor)],
+        [hw * mix(0.56, tub.w + 0.05), mix(yc + (yf - yc) * 0.42, tub.floor + (rim - tub.floor) * 0.6)],
+        [hw * mix(0.68, tub.w + 0.09), mix(yc + (yf - yc) * 0.75, rim)],
+        [hw * 0.8, yf],
+        [hw * 0.965, (yf + ys) / 2 + 0.03],
+        [hw, ys],
+        [hw - tuck, (ys + yb) / 2],
+        [hw - tuck * 0.35, yb + 0.03],
+        [hw * 0.6, yb - 0.02],
+        [0, yb - 0.02],
+      ];
+    }
     return [
       [0, yc],
       bed ? [hw * 0.66, yc] : [hw * 0.3, yc + 0.004],
@@ -56,7 +82,8 @@ function paintByPosition(material, glsl) {
       .replace('#include <common>', `#include <common>
 varying vec3 vCar;
 float seam(float d, float w) { float a = max(fwidth(d), 0.0005); return 1.0 - smoothstep(w - a, w + a, abs(d)); }`)
-      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${glsl}`);
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\nfloat carMatte = 0.0;\n${glsl}`)
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= 1.0 - carMatte;\n#endif'); // 실내 가죽에는 광택 칠을 올리지 않는다
   };
   return material;
 }
@@ -69,8 +96,32 @@ const CARBON_GLSL = /* glsl */ `{
   roughnessFactor = mix(roughnessFactor, mix(0.3, 0.55, warp), near);
 }`;
 // 몸체에 칠하는 규칙. 흡입구 모양·보닛 구멍·줄무늬는 차마다 다르다
-function paintGlsl(sh, stripe) {
+function paintGlsl(sh, stripe, interior) {
   const { r: R, arch: ARCH } = wheelOf(sh);
+  // 오픈카: 파낸 실내는 가죽 색(바닥은 검은 깔개), 앞 유리 밑은 검은 계기판 윗면. 테두리 선은 차체 곡선을 잘게 나눠 옮긴다
+  let open = '';
+  if (sh.open) {
+    const t = tubOf(sh);
+    const b = curve(sh.body);
+    const c = curve(sh.cabin);
+    const pw = (f, a, z, n = 10) => {
+      const dz = (z - a) / n;
+      let s = f3(f(a));
+      for (let i = 0; i < n; i++) s += ` + ${(f(a + dz * (i + 1)) - f(a + dz * i)).toFixed(4)} * clamp((p.z - ${f3(a + dz * i)}) / ${dz.toFixed(4)}, 0.0, 1.0)`;
+      return s;
+    };
+    const dashFrom = sh.cabin[0][0] + 0.12;
+    open = /* glsl */ `
+  float rimY = ${pw((z) => deckAt(b(z, 2), b(z, 3), t.w + 0.09), t.from, t.to)};
+  float rimX = ${pw((z) => b(z, 1) * (t.w + 0.09), t.from, t.to)};
+  float tub = step(${f3(t.from)}, p.z) * step(p.z, ${f3(t.to)}) * step(p.x, rimX - 0.004) * (1.0 - smoothstep(rimY - 0.02, rimY - 0.012, p.y)) * step(${f3(t.floor - 0.06)}, p.y);
+  float dashX = ${pw((z) => c(z, 1) - 0.03, dashFrom, t.from + 0.02, 6)};
+  float dash = step(${f3(dashFrom)}, p.z) * step(p.z, ${f3(t.from + 0.02)}) * step(p.x, dashX) * step(${f3(t.floor)}, p.y);
+  vec3 trim = mix(vec3(${interior.toArray().map((v) => v.toFixed(4)).join(', ')}), vec3(0.016), step(p.y, ${f3(t.floor + 0.03)}));
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.02), trim, tub), max(tub, dash));
+  roughnessFactor = mix(roughnessFactor, 0.72, max(tub, dash));
+  carMatte = max(tub, dash);`;
+  }
   const under = { base: 0.27, rake: sh.skirt ? 0 : 0.3, rear: 0.16, flare: 0.022, ...sh.under };
   const seams = { hood: -0.98, doors: [-0.8, 0.52], lean: [0.45, 0.9], extra: [], ...sh.seams };
   return /* glsl */ `
@@ -103,6 +154,8 @@ function paintGlsl(sh, stripe) {
     'mouth = step(p.z, -2.2) * step(p.x, 0.5) * step(0.56, p.y) * step(p.y, 0.86) * (0.45 + 0.55 * step(0.42, fract(p.y * 11.0)));',
     // 7: 코끝의 둥근 타원 그릴(격자)
     'mouth = step(p.z, -2.16) * step(length(vec2(p.x / 0.36, (p.y - 0.36) / 0.11)), 1.0) * (0.5 + 0.5 * step(0.3, fract(p.x * 22.0)) * step(0.3, fract(p.y * 30.0)));',
+    // 8: 없음 (파이프 뼈대 차)
+    'mouth = 0.0;',
   ][sh.mouth]}
   dark = max(dark, mouth);
   // 보닛 공기 구멍과 엔진 덮개 살
@@ -122,7 +175,15 @@ function paintGlsl(sh, stripe) {
   ${seams.extra.map((z) => `gap = max(gap, seam(p.z - ${f3(z)}, 0.005) * step(0.55, p.x) * step(line, p.y));`).join('\n  ')}
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.012, 0.012, 0.014), max(dark, gap * 0.9));
   roughnessFactor = mix(roughnessFactor, 0.5, dark);
+${open}
 `;
+}
+// 오픈카 실내의 자리: 머리(운전석 시점의 눈, carShapes.js의 seatOf와 같은 곳)와 파낸 구간
+function tubOf(sh) {
+  const peak = sh.cabin.reduce((a, c) => (c[2] > a[2] ? c : a));
+  const headZ = peak[0] - 0.1;
+  const [from, to, floor] = sh.open.tub;
+  return { from, to, floor, w: sh.open.w ?? 0.6, headZ, headY: rowAt(sh.cabin, headZ, 2) - 0.1 };
 }
 const GLASS_GLSL = /* glsl */ `
   vec3 p = vec3(abs(vCar.x), vCar.yz);
@@ -169,8 +230,9 @@ export function createCarModel(cfg) {
   const [z0, z1] = [sh.body[0][0], sh.body[sh.body.length - 1][0]];
   const paint = paintByPosition(
     new THREE.MeshPhysicalMaterial({ color: new THREE.Color(look.paint), metalness: 0.25, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.07, envMapIntensity: 1.0 }),
-    paintGlsl(sh, new THREE.Color(look.stripe || '#ffffff')),
+    paintGlsl(sh, new THREE.Color(look.stripe || '#ffffff'), new THREE.Color(look.interior || '#1a1a1d')),
   );
+  const tub = sh.open ? tubOf(sh) : null;
   const glass = paintByPosition(new THREE.MeshPhysicalMaterial({ color: 0x05070a, metalness: 0.85, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.9 }), glassGlsl(sh));
   glass.customProgramCacheKey = () => (sh.glass ? `car-glass-${cfg.id}` : 'car-glass');
   paint.customProgramCacheKey = () => `car-paint-${cfg.id}`;
@@ -184,8 +246,8 @@ export function createCarModel(cfg) {
   const caliper = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.caliper), metalness: 0.2, roughness: 0.4 });
 
   // ── 차체와 유리 지붕
-  add(loft(bodySection(sh.body, sh.bedFrom), steps(z0, z1, 92), 34, { capFront: true, capBack: true }), paint);
-  add(loft(cabinSection(sh.cabin), steps(sh.cabin[0][0], sh.cabin[sh.cabin.length - 1][0], 48), 20, { capBack: !!sh.cabinCap }), glass);
+  add(loft(bodySection(sh.body, sh.bedFrom, tub), steps(z0, z1, 92), 34, { capFront: true, capBack: true }), paint);
+  if (!sh.open) add(loft(cabinSection(sh.cabin), steps(sh.cabin[0][0], sh.cabin[sh.cabin.length - 1][0], 48), 20, { capBack: !!sh.cabinCap }), glass);
   const mirrorPaint = new THREE.MeshPhysicalMaterial({ color: paint.color, metalness: 0.25, roughness: 0.36, clearcoat: 1, clearcoatRoughness: 0.07 });
   const roofLine = curve(sh.cabin);
   const top = new THREE.Group(); // 지붕 위에 얹는 것들: 운전석 시점에서는 눈앞을 가리므로 숨긴다
@@ -244,7 +306,7 @@ export function createCarModel(cfg) {
   }
   const headMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.2, 4.0, 3.6), fog: false });
   const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 0.12, 0.08), fog: false });
-  const section = bodySection(sh.body, sh.bedFrom);
+  const section = bodySection(sh.body, sh.bedFrom, tub);
   const chrome = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.95, roughness: 0.25, side: THREE.DoubleSide });
   // 앞 펜더 위 곡면에 붙는 위치 계산
   const onBody = (z, u, lift = 0.006) => {
@@ -409,7 +471,12 @@ export function createCarModel(cfg) {
   const wellBack = new THREE.CircleGeometry(ARCH + 0.004, 28, -0.15 * Math.PI, 1.3 * Math.PI);
   wellBack.rotateY(Math.PI / 2);
   // 뒤에 단 예비 바퀴 (SUV)
-  if (sh.spare) {
+  if (sh.spare && sh.spare.flat) {
+    // 꼬리 위에 눕힌 예비 바퀴 (버기)
+    add(tireGeo.clone().rotateZ(Math.PI / 2), tire, 0, sh.spare.y, sh.spare.z);
+    add(new THREE.CylinderGeometry(RR * 0.98, RR * 0.98, W * 0.7, 24), carbon, 0, sh.spare.y, sh.spare.z);
+    add(new THREE.CircleGeometry(RR * 0.5, 20).rotateX(-Math.PI / 2), rim, 0, sh.spare.y + W * 0.36, sh.spare.z);
+  } else if (sh.spare) {
     add(tireGeo.clone().rotateY(Math.PI / 2), tire, 0, sh.spare.y, sh.spare.z);
     add(new THREE.CylinderGeometry(RR * 0.98, RR * 0.98, W * 0.7, 24).rotateX(Math.PI / 2), carbon, 0, sh.spare.y, sh.spare.z);
     add(new THREE.CircleGeometry(RR * 0.5, 20), rim, 0, sh.spare.y, sh.spare.z + W * 0.36);
@@ -432,6 +499,104 @@ export function createCarModel(cfg) {
       pivot.add(flip);
       root.add(pivot);
       wheels.push({ pivot, spin, front: z < 0, side: s });
+    }
+  }
+  // ── 오픈카: 앞 유리와 틀, 좌석, 운전자, 머리 뒤 덮개·보호 고리, 파이프 뼈대
+  // 전부 top에 넣는다 (운전석 시점에서는 눈앞을 가리므로 숨긴다). 자리는 머리(운전석 시점의 눈)를 기준으로 잡는다
+  if (sh.open) {
+    const o = sh.open;
+    const { headZ, headY, floor: F } = tub;
+    const deck = curve(sh.body);
+    const leather = new THREE.MeshStandardMaterial({ color: new THREE.Color(look.interior || '#1a1a1d'), roughness: 0.6, metalness: 0 });
+    const trim = new THREE.MeshStandardMaterial({ color: 0x0b0b0d, roughness: 0.75, metalness: 0.1 });
+    const visor = new THREE.MeshStandardMaterial({ color: 0x040405, roughness: 0.12, metalness: 0.7 });
+    const frameMat = o.frame === 'chrome' ? chrome : o.frame === 'body' ? mirrorPaint : trim;
+    const v3 = (p) => new THREE.Vector3(...p);
+    const tube = (pts, r, seg = 24) => new THREE.TubeGeometry(pts.length > 2 ? new THREE.CatmullRomCurve3(pts.map(v3)) : new THREE.LineCurve3(v3(pts[0]), v3(pts[1])), pts.length > 2 ? seg : 1, r, 8);
+    const blob = (rx, ry, rz) => new THREE.SphereGeometry(1, 16, 12).scale(rx, ry, rz);
+    const put = (geo, mat, x, y, z) => add(geo, mat, x, y, z, top);
+    // 앞 유리: 유리 지붕의 앞쪽만 남기고, 잘린 가장자리를 따라 틀을 두른다 (반투명이라 뒤에서도 앞이 보인다)
+    if (o.glassTo !== undefined) {
+      const smoke = new THREE.MeshPhysicalMaterial({ color: 0x0a0f14, metalness: 0.6, roughness: 0.08, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+      put(loft(cabinSection(sh.cabin), steps(sh.cabin[0][0], o.glassTo, 14), 20), smoke, 0, 0, 0);
+      const arch = cabinSection(sh.cabin)(o.glassTo).slice(0, 5);
+      put(tube([...arch.slice(1).reverse().map(([x, y]) => [-x, y, o.glassTo]), ...arch.map(([x, y]) => [x, y, o.glassTo])], 0.02, 40), frameMat, 0, 0, 0);
+    }
+    // 좌석: 옆모습을 폭만큼 밀어낸다. bucket = 머리 받침까지 한 몸, low = 낮은 등받이 + 머리 받침, bench = 뒷줄 긴 의자
+    const seatGeo = (w, topY) => {
+      const side = [[-0.42, F + 0.02], [-0.42, F + 0.11], [-0.36, F + 0.14], [0.0, F + 0.1], [0.1, topY], [0.19, topY], [0.23, topY - 0.05], [0.2, F + 0.02]];
+      const g = new THREE.ExtrudeGeometry(new THREE.Shape(side.map(([a, b]) => new THREE.Vector2(-a, b))), { depth: w - 0.05, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 2 });
+      return g.rotateY(Math.PI / 2).translate(-(w - 0.05) / 2, 0, 0);
+    };
+    for (const [x, dz, kind] of o.seats) {
+      const z = headZ + dz;
+      if (kind === 'bench') put(seatGeo(o.benchW || 0.95, deckAt(deck(z, 2), deck(z, 3), 0.7) + 0.05), leather, x, 0, z);
+      else if (kind === 'low') {
+        put(seatGeo(0.46, headY - 0.2), leather, x, 0, z);
+        put(blob(0.12, 0.085, 0.05), leather, x, headY - 0.05, z + 0.17);
+        for (const s of [-1, 1]) put(tube([[x + s * 0.06, headY - 0.22, z + 0.15], [x + s * 0.06, headY - 0.1, z + 0.17]], 0.008), chrome, 0, 0, 0);
+      } else put(seatGeo(0.44, headY + 0.1), leather, x, 0, z);
+    }
+    const fronts = o.seats.filter(([, dz, kind]) => dz === 0 && kind !== 'bench');
+    if (fronts.length > 1) put(new THREE.BoxGeometry(0.16, 0.2, 0.72), trim, 0, F + 0.1, headZ - 0.12); // 좌석 사이 가운데 턱
+    // 운전자: 헬멧(차 색)과 어두운 눈가리개, 몸통, 운전대를 잡은 두 팔
+    const x0 = o.seats[0][0];
+    const [wheelY, wheelZ] = [headY - 0.27, headZ - 0.44];
+    const [hip, shoulder] = [F + 0.12, headY - 0.17];
+    put(blob(0.19, (shoulder - hip) / 2 + 0.04, 0.125), trim, x0, (shoulder + hip) / 2, headZ + 0.03);
+    put(new THREE.SphereGeometry(0.122, 20, 14), mirrorPaint, x0, headY, headZ);
+    put(new THREE.SphereGeometry(0.1255, 20, 6, Math.PI * 1.5 - 1.0, 2.0, Math.PI * 0.36, Math.PI * 0.2), visor, x0, headY, headZ);
+    for (const s of [-1, 1]) put(tube([[x0 + s * 0.18, shoulder - 0.03, headZ + 0.02], [x0 + s * 0.21, wheelY - 0.02, headZ - 0.2], [x0 + s * 0.13, wheelY + 0.02, wheelZ + 0.03]], 0.042, 10), trim, 0, 0, 0);
+    put(new THREE.TorusGeometry(0.15, 0.017, 8, 24), trim, x0, wheelY, wheelZ).rotation.x = -0.4;
+    put(tube([[x0, wheelY, wheelZ], [x0, wheelY - 0.1, wheelZ - 0.26]], 0.03), trim, 0, 0, 0);
+    put(blob(0.17, 0.05, 0.12), trim, x0, deck(headZ - 0.62, 2) + 0.01, headZ - 0.62); // 계기 덮개
+    // 낮은 바람막이 (앞 유리가 없는 차)
+    if (o.deflector) {
+      const { h, r } = o.deflector;
+      const smoke = new THREE.MeshPhysicalMaterial({ color: 0x0a0f14, metalness: 0.6, roughness: 0.08, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+      const z = tub.from - 0.04;
+      put(new THREE.CylinderGeometry(r * 0.86, r * 1.06, h, 18, 1, true, Math.PI - 0.95, 1.9), smoke, x0, deck(z, 2) + h / 2 - 0.025, z + r * 1.06); // 위가 좁아 뒤로 누운 모양
+      put(tube([-0.95, -0.475, 0, 0.475, 0.95].map((a) => [x0 + Math.sin(a) * r * 0.86, deck(z, 2) + h - 0.025, z + r * 1.06 - Math.cos(a) * r * 0.86]), 0.009, 16), chrome, 0, 0, 0);
+    }
+    // 머리 뒤 보호 고리와, 그 뒤로 꼬리까지 흐르는 유선형 덮개
+    for (const [x] of fronts) {
+      const z = headZ + 0.28;
+      const base = Math.min(deck(z, 2), deck(z, 3)) - 0.03;
+      if (o.hoops) put(tube([[x - 0.17, base, z], [x - 0.15, headY - 0.02, z], [x, headY + 0.11, z], [x + 0.15, headY - 0.02, z], [x + 0.17, base, z]], 0.022, 28), o.hoops === 'chrome' ? chrome : trim, 0, 0, 0);
+      if (o.humps) {
+        const { to, w } = o.humps;
+        const from = z + 0.03;
+        const hump = (zz) => {
+          const t = (zz - from) / (to - from);
+          const y0 = Math.min(deck(zz, 2), deck(zz, 3));
+          const y = y0 + (headY + 0.08 - Math.min(deck(from, 2), deck(from, 3))) * Math.cos((t * Math.PI) / 2) ** 1.3;
+          const k = w * (1 - 0.5 * t);
+          return [[0, y], [k * 0.6, y - (y - y0) * 0.08], [k, y - (y - y0) * 0.6], [k * 1.15, y0 - 0.03], [0, y0 - 0.03]];
+        };
+        put(loft(hump, steps(from, to - 0.02, 20), 8, { capFront: true }), mirrorPaint, x, 0, 0);
+      }
+    }
+    // 접어 넣은 지붕 덮개: 실내 뒤의 낮고 넓은 천 두둑
+    if (o.tonneau) {
+      const [from, to] = [tub.to - 0.02, tub.to + o.tonneau];
+      const cover = (z) => {
+        const k = Math.sin((Math.PI * (z - from)) / (to - from)) ** 0.5;
+        const [hw, y] = [deck(z, 1) * 0.78, Math.max(deck(z, 2), deck(z, 3))];
+        return [[0, y + 0.05 * k], [hw * 0.8, y + 0.045 * k], [hw, y + 0.015 * k], [hw + 0.01, y - 0.04], [0, y - 0.04]];
+      };
+      put(loft(cover, steps(from + 0.01, to - 0.01, 10), 10, { capFront: true, capBack: true }), trim, 0, 0, 0);
+    }
+    // 파이프 뼈대 (버기): 지붕 선을 따라가는 양옆 봉, 가로 봉, 좌석 뒤 기둥과 버팀대
+    if (o.cage) {
+      const rail = (z, s) => [s * (roofLine(z, 3) + 0.04), roofLine(z, 2) - 0.02, z];
+      const [zA, zB] = [sh.cabin[0][0], sh.cabin[sh.cabin.length - 1][0]];
+      for (const s of [-1, 1]) {
+        put(tube([[s * (roofLine(zA, 3) + 0.06), deck(zA, 3) - 0.08, zA - 0.06], ...sh.cabin.map(([z]) => rail(z, s)), [s * (roofLine(zB, 3) + 0.06), deck(zB, 3) - 0.1, zB + 0.08]], 0.032, 56), trim, 0, 0, 0);
+        for (const z of o.cage.posts) put(tube([[s * deck(z, 1) * 0.82, deck(z, 3) - 0.04, z + 0.06], rail(z, s)], 0.03), trim, 0, 0, 0);
+        const [a, b] = o.cage.brace;
+        put(tube([[s * deck(b, 1) * 0.8, deck(b, 3) - 0.04, b], rail(a, s)], 0.024), trim, 0, 0, 0);
+      }
+      for (const z of o.cage.bars) put(tube([rail(z, -1), rail(z, 1)], 0.03), trim, 0, 0, 0);
     }
   }
   // 움직이지 않는 부품은 재질별로 하나로 합친다 (그리는 횟수를 줄인다)
