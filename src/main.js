@@ -11,6 +11,7 @@ import { createBoostFx } from './boostFx.js';
 import { createWeather } from './weather.js';
 import { createWorld } from './world.js';
 import { createRoad } from './road.js';
+import { drawShade, SHADE_ZONES } from './shade.js';
 import { createCourseView } from './courseView.js';
 import { createSpray } from './spray.js';
 import { createShards } from './shards.js';
@@ -152,6 +153,20 @@ async function boot() {
   const world = createWorld({ scene, renderer, track, shared, noiseTex, randTex, ranges, crackedM, course, look, wildsCfg: scenery });
   const road = createRoad({ track, shared, noiseTex, randTex, halfFloat: post.halfFloat, ranges, crackedM, slabTex: makeSlabTexture(renderer), lampColor: look.lamps });
   scene.add(road.mesh, road.sideMesh);
+  const shadeCanvas = document.createElement('canvas');
+  {
+    // 길가 나무·가로등의 그림자를 한 번 그려 도로에 넘긴다
+    const cv = shadeCanvas;
+    cv.width = vfxCfg.shade.cellPx[0] * SHADE_ZONES;
+    cv.height = vfxCfg.shade.cellPx[1];
+    drawShade(cv.getContext('2d'), { casters: world.casters, sun: sunBase.toArray(), halfW: (track.lanes * track.laneWidthM) / 2 + 1, loop: track.loopLengthM, cell: vfxCfg.shade.cellPx[0], cfg: vfxCfg.shade });
+    const tex = new THREE.CanvasTexture(cv);
+    tex.flipY = false;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    road.setShade(tex, world.shadeFrom);
+  }
   const view = createCourseView({ scene, shared, track, game, billowCount: vfxCfg.wall.billows, scenery: courseEntry.look, look });
   const ruins = planRuins(vfxCfg.ruins, world.front, track.loopLengthM, ranges.cityEnd);
   const leanOf = (k, i) => {
@@ -874,6 +889,8 @@ async function boot() {
   // 점검·캡처용 (게임 진행에는 쓰지 않는다)
   window.__game = {
     game,
+    shadeCanvas,
+    casters: world.casters,
     car,
     renderer,
     applyQuality,

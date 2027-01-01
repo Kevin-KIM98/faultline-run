@@ -30,6 +30,7 @@ const float LIT_FROM = ${k.city.lit.toFixed(3)};
 const vec2 SIGN_LIGHT = vec2(${k.city.sign.map((x) => x.toFixed(3)).join(', ')});
 const float WET = ${k.wet.toFixed(3)};
 const float TIRE = ${k.tireMarks.toFixed(3)};
+const vec2 SHADE = vec2(${k.shade.map((x) => x.toFixed(3)).join(', ')});
 const vec4 RELIEF = vec4(${[k.relief.bump, k.relief.rim, k.relief.leaf, k.relief.contact].map((x) => x.toFixed(3)).join(', ')});
 const vec4 DRIFT = vec4(${[...(k.drift?.color || [0, 0, 0]), k.drift?.amount || 0].map((x) => x.toFixed(4)).join(', ')});
 const vec3 CLOUD_BACK = ${v3(k.cloud.back)};

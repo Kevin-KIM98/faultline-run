@@ -243,6 +243,8 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
       sky,
       followers: new THREE.Group(), // 반사에서 숨길 땅이 따로 없다
       front: scenery.front,
+      casters: scenery.casters,
+      shadeFrom: scenery.shadeFrom,
       updateLeans: scenery.updateLeans,
       follow(carZ, distance, lookBack) {
         scenery.update(distance, lookBack || carZ > -45, carZ);
@@ -285,6 +287,8 @@ export function createWorld({ scene, renderer, track, shared, noiseTex, randTex,
     sky,
     followers,
     front: buildings.front,
+    casters: street.casters,
+    shadeFrom: [ranges.cityEnd - 20, 1e9, 1e9], // 도심을 벗어나면 가로수가 없다 (빈 그림)
     updateLeans: buildings.updateLeans,
     // 차를 따라다니는 것들 위치 갱신 (distance: 코스 거리)
     // lookBack: 카메라가 뒤를 볼 수 있는 장면(연출, 차 고르기)인지

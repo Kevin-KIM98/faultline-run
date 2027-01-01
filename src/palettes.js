@@ -18,6 +18,7 @@ export const DEFAULTS = {
   lamps: [1.0, 0.86, 0.62], // 가로등이 노면에 주는 빛
   wet: 1, // 노면이 젖은 정도
   tireMarks: 0.85, // 노면의 타이어 자국이 진한 정도
+  shade: [0.9, 0.78], // 길가 나무·가로등의 그림자가 줄이는 몫 [햇빛·하늘빛, 노면에 비치는 하늘]. 해가 없는 밤 코스는 0
   relief: { bump: 0.7, rim: 0.3, leaf: 0.32, contact: 0.6 }, // 풍경 입체감: 바위 굴곡의 깊이, 테두리 빛, 잎을 비치는 빛, 밑동의 밝기(1 = 그늘 없음)
   drift: null, // 길 가장자리에 쌓인 것 { color, amount }
   splash: [0.95, 0.8, 0.66],
@@ -83,6 +84,7 @@ export const LOOKS = {
   },
   // 밤 도시: 보랏빛 안개, 불 켜진 창, 네온
   neon: {
+    shade: [0, 0], // 밤: 해 그림자가 없다
     sky: ['STARS'],
     sunDir: [0.10, 0.20, -1.0],
     discAt: [0.9991, 0.9993],
@@ -233,6 +235,7 @@ export const LOOKS = {
   },
   // 정글: 초록 안개와 장대비
   jungle: {
+    shade: [0.5, 0.4], // 비구름 사이의 옅은 해
     wild: true,
     fogScale: 1.2,
     lamps: [0, 0, 0],
@@ -268,6 +271,7 @@ export const LOOKS = {
   },
   // 빙하: 밤하늘의 오로라
   glacier: {
+    shade: [0, 0], // 밤
     relief: { bump: 0.4 }, // 눈밭은 매끈하게
     tireMarks: 0.3, // 눈에 덮여 옅다
     wild: true,
@@ -344,6 +348,7 @@ export const LOOKS = {
   },
   // 달빛 바다
   moon: {
+    shade: [0.6, 0.5], // 달그림자
     wild: true,
     sky: ['STARS'],
     sunDir: [0.20, 0.19, -1.0],
@@ -422,6 +427,7 @@ export const LOOKS = {
   },
   // 폭풍 도시: 푸른 새벽과 장대비
   storm: {
+    shade: [0, 0], // 먹구름 아래
     fogScale: 1.1,
     sunDir: [-0.08, 0.12, -1.0],
     horizon: [0.42, 0.52, 0.62],

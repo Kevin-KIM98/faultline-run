@@ -6,6 +6,7 @@ import { propMaterial, emitMaterial } from './materials.js';
 import { mergeGeometries } from './mergeGeo.js';
 import { chunk, pineGeometry, deadTreeGeometry, broadTree, bushGeometry, fernGeometry, cactusGeometry, hoodooGeometry, shardCluster, palmGeometry, archGeometry } from './props.js';
 import { CHUNKS, drawnCount } from './buildings.js';
+import { profileOf } from './shade.js';
 
 const FAR = 1e9;
 const COLS = [0, 1.9, 2.6, 3.4, 4.3, 5.6, 7.5, 10, 13.5, 18, 25, 35, 48, 68, 100, 145, 205, 260, 330];
@@ -180,10 +181,13 @@ export function createWilds({ scene, track, shared, course, look, cfg }) {
     }
     return spots;
   };
+  const casters = []; // 길에 그림자를 드리우는 것 (shade.js)
   for (const [name, style] of Object.entries(theme.shapes)) {
     const parts = SHAPES[name](rnd);
+    const profile = profileOf(Object.values(parts));
     zones.forEach((zone, i) => {
       const spots = theme.plants.filter((p) => p[0] === name && p[1] === i).flatMap(([, , side, ...rest]) => plant(zone, side, ...rest));
+      for (const s of spots) casters.push({ x: s.x, d: s.d, y: s.y, k: s.k, zone: i, profile });
       const range = { show: zone.range, ...(i === 2 ? { hide: [gap[0] - 6, gap[1] + 6] } : {}) };
       for (const [part, geo] of Object.entries(parts)) {
         const color = style[part];
@@ -297,6 +301,8 @@ export function createWilds({ scene, track, shared, course, look, cfg }) {
 
   return {
     front: [],
+    casters,
+    shadeFrom: starts.slice(1, 4),
     updateLeans() {},
     // distance: 코스 거리, behind: 지난 구간도 그릴지
     update(distance, behind, carZ) {

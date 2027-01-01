@@ -5,6 +5,7 @@ import { propMaterial, emitMaterial } from './materials.js';
 import { mergeGeometries } from './mergeGeo.js';
 import { chunk, signTexture, treeGeometry } from './props.js';
 import { CHUNKS, drawnCount } from './buildings.js';
+import { profileOf } from './shade.js';
 
 export function createStreet({ scene, track, shared, ranges, crackedM, globe: globeColor }) {
   const L = track.loopLengthM;
@@ -109,8 +110,14 @@ export function createStreet({ scene, track, shared, ranges, crackedM, globe: gl
     instanced(g, propMaterial(shared, [0x4a463e, 0x6e675a, 0x3a3833][k], 0.45, { ...broken, grain: 3, grainAmount: 0.6 }), spots, crackedM);
   });
 
+  // 길에 그림자를 드리우는 것 (shade.js): 가로수와 가로등
+  const treeShape = profileOf([tree.trunk, tree.crown]);
+  const poleShape = profileOf([pole, globe]);
+  const casters = [...treeSpots.map(([x, d, y, , k]) => ({ x, d, y, k, zone: 0, profile: treeShape })), ...lampSpots.map(([x, d]) => ({ x, d, zone: 0, profile: poleShape }))];
+
   return {
     lampX,
+    casters,
     // 보일 수 있는 거리 범위 밖이면 통째로 끈다 (앞으로 900m, 뒤로 300m까지 보인다)
     update(distance, behind) {
       for (const { m, from, to } of all) {

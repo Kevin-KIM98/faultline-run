@@ -37,6 +37,8 @@ uniform vec2 uCracked; // 노면이 갈라진 거리 범위
 uniform vec4 uCross;   // 사거리 두 곳 (구간 안 거리)
 uniform float uCityEnd;
 uniform sampler2D uSlab;
+uniform sampler2D uShade; // 길가 나무·가로등의 그림자 (shade.js가 한 번 그려 둔 그림)
+uniform vec4 uShadeAt; // 그림이 바뀌는 거리 셋, 그림 한 칸이 덮는 너비의 절반
 varying vec3 vWorld;
 varying vec3 vPos;
 ${SKY_GLSL}
@@ -211,8 +213,13 @@ void main() {
     refl = mix(refl, vec3(1.6, 0.95, 0.42) * (0.10 + strip * 1.1), inTunnel);
   #endif
 
+  // 길가 나무·가로등의 그림자: 구간마다 다른 그림을 읽는다. 햇빛과 하늘빛을 줄이고, 그 자리에 비치는 하늘도 가린다
+  float zone = step(uShadeAt.x, along) + step(uShadeAt.y, along) + step(uShadeAt.z, along);
+  float shade = 1.0 - texture2D(uShade, vec2((clamp(wp.x / (2.0 * uShadeAt.w) + 0.5, 0.01, 0.99) + zone) * 0.25, zl / uLoop)).r;
+  shade *= step(ax, uRoadHalf) * (1.0 - inTunnel);
+
   // 빛: 낮은 해 + 하늘빛 + 가로등 아래 빛 웅덩이 + 차 전조등·후미등
-  vec3 light = mix(ROAD_AMB + uSunColor * max(dot(N, uSunDir), 0.0), vec3(0.62, 0.42, 0.24), inTunnel);
+  vec3 light = mix((ROAD_AMB + uSunColor * max(dot(N, uSunDir), 0.0)) * (1.0 - SHADE.x * shade), vec3(0.62, 0.42, 0.24), inTunnel);
   float lk = floor((wp.z - uLampPhase) / uLampSpacing + 0.5);
   float dz = wp.z - (lk * uLampSpacing + uLampPhase);
   float dxl = ax - uLampX;
@@ -226,7 +233,7 @@ void main() {
   float tail = exp(-tw * tw) * smoothstep(-2.3, -3.0, hz) * exp(min(hz + 3.0, 0.0) / 1.3) * (0.55 + 0.9 * nDet.g);
 
   float reflW = clamp(F * mix(0.70, 1.0, film), 0.0, 0.92) * (1.0 - 0.85 * crack) * (1.0 - 0.45 * paint) * (1.0 - 0.85 * tire); // 고무 자국은 물기를 밀어내 덜 비친다
-  vec3 col = albedo * light * (1.0 - reflW) + refl * reflW;
+  vec3 col = albedo * light * (1.0 - reflW) + refl * reflW * (1.0 - SHADE.y * shade);
   col += vec3(0.90, 0.045, 0.02) * tail * (0.22 + 0.60 * uCar.y) * (0.5 + 0.5 * film);
   col = applyFog(col, V, dist);
   gl_FragColor = vec4(col, 1.0);
@@ -259,6 +266,8 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
       ...rangeUniforms(shared, { hide: ranges.gap }),
       uTunnelStart: { value: ranges.tunnelStart },
       uSlab: { value: slabTex },
+      uShade: { value: null },
+      uShadeAt: { value: new THREE.Vector4(1e9, 1e9, 1e9, roadHalf + 1) },
       uCross: { value: new THREE.Vector4(...track.crossingsM.flat()) },
       uCityEnd: { value: ranges.cityEnd },
       uCracked: { value: new THREE.Vector2(...crackedM) },
@@ -311,6 +320,11 @@ export function createRoad({ track, shared, noiseTex, randTex, halfFloat, ranges
       if (on) material.defines.REALTIME_REFL = 1;
       else delete material.defines.REALTIME_REFL;
       material.needsUpdate = true;
+    },
+    // 길가 그림자 그림과, 그림이 바뀌는 거리 셋 (shade.js)
+    setShade(texture, from) {
+      material.uniforms.uShade.value = texture;
+      material.uniforms.uShadeAt.value.set(from[0], from[1], from[2], roadHalf + 1);
     },
     resize(w, h) {
       reflRT.setSize(Math.max(4, Math.floor(w)), Math.max(4, Math.floor(h)));
