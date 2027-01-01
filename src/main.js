@@ -850,10 +850,11 @@ async function boot() {
       wakeWheels[0].x = w.x - 0.8;
       wakeWheels[1].x = w.x + 0.8;
       wakeWheels[0].z = wakeWheels[1].z = w.z + 1.4;
-      spray.update(dt, wakeWheels, w.speed, 0, share, vfxCfg.rivalSpray.grow);
+      spray.emitFrom(dt, wakeWheels, w.speed, 0, share, vfxCfg.rivalSpray.grow);
       wakeShare += share;
     }
-    spray.update(dt, wheels, car.speed, car.lateralVel, 1 - wakeShare);
+    spray.emitFrom(dt, wheels, car.speed, car.lateralVel, 1 - wakeShare);
+    spray.step(dt, car.speed); // 움직이기는 한 화면에 한 번만 (차마다 부르면 알갱이가 몇 배 빨리 날아가 차 앞에 뜬다)
     weather.update(started ? vfx.clock : time, car.speed, d);
 
     road.renderReflection(renderer, scene, camera, [spray.points, weather.object, model.shadow, world.followers, boostFx.group, ...rivalView.shadows]);
@@ -898,6 +899,7 @@ async function boot() {
     game,
     shadeCanvas,
     casters: world.casters,
+    spray,
     car,
     renderer,
     applyQuality,
