@@ -10,6 +10,8 @@
 | sign_vertical, sign_shop | 3D | 흔한 업종 이름만 쓴 간판 (실제 상호 아님, 글자는 기기 글꼴로 그림) | 완료 (코드) | - |
 | road_wet | 무늬 | 셰이더 + 코드 생성 노이즈, 횡단보도·맨홀·보수 자국, 조각난 판 무늬 (`src/road.js`) | 완료 (코드) | - |
 | sky_sunset | 배경 | 셰이더 계산식 (`src/shared.js`) | 완료 (코드) | - |
+| road_shade | 무늬 | 길가 나무·가로등의 그림자를 2D 캔버스에 한 번 그린 그림 (`src/shade.js`) | 완료 (코드) | - |
+| light_beams | 모양 | 가로등 아래 빛기둥, 전조등 빛줄기: 더하기 혼합의 원뿔 (`src/beams.js`) | 완료 (코드) | - |
 | spray | 입자 | 점 입자, 내 차와 앞선 경쟁 차 (`src/spray.js`) | 완료 (코드) | - |
 | traffic_car | 3D | 세단·승합차 (`src/trafficModel.js`, 특정 차종을 닮지 않은 일반 형태) | 완료 (코드) | - |
 | debris_small, debris_big | 3D | 깨진 콘크리트 덩어리 + 철근 (`src/props.js`) | 완료 (코드) | - |
